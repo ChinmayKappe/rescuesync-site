@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RescueSync</title>
+<meta name="claude:search" content="RescueSync is a multi-page emergency coordination website with a live command centre that ranks incidents by priority and recommends which rescue team to send where. Pages cover the incident map, an incident list with a report form, rescue teams, simulated hotel fire, earthquake and flood scenarios, an activity chart, a priority score calculator, test results and the project's background. It has a realistic street map with pins and routes, scroll-driven 3D walk-throughs of a hotel fire, an earthquake and a flood, and opens on an illustrated night-time hotel fire with fire engines and ambulances, in stone, black and brick red, similar to a computer-aided dispatch console.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16141f">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>try{const t=localStorage.getItem('rescuesync-theme');if(t)document.documentElement.dataset.theme=t;if(localStorage.getItem('rescuesync-big')==='1')document.documentElement.dataset.big='1'}catch(e){}</script>
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#home">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--acc)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <span>RescueSync</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Pages"></nav>
+    <span class="grow"></span>
+    <button class="chip-status" id="statusChip" type="button" title="Open the command centre">
+      <span id="mode" class="mode">Connecting…</span>
+      <span class="cs-clock" id="chipClock">--:--</span>
+      <span class="cs-open" id="chipOpen"></span>
+    </button>
+    <button class="icon-btn txt-btn" id="bigBtn" type="button" aria-pressed="false" title="Larger text">A<span>A</span></button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Light or dark">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+    </button>
+    <button class="tour-btn" id="tourBtn" type="button">Tour</button>
+    <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Menu">
+      <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button>
+  </div>
+</header>
+
+<div class="drawer-back" id="drawerBack" hidden></div>
+<nav class="drawer" id="drawer" aria-label="All pages" hidden>
+  <div class="dr-head">
+    <span class="brand"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--acc)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>RescueSync</span>
+    <button class="icon-btn" id="drawerClose" type="button" aria-label="Close the menu">✕</button>
+  </div>
+  <div id="drawerLinks"></div>
+  <div class="dr-foot">
+    <button type="button" id="drawerTour" class="primary">Take the guided tour</button>
+    <a class="btn" id="drawerTeam" href="team.html">Open responder screen</a>
+    <p class="muted" id="drawerTeamNote">The responder screen needs the server running (npm start).</p>
+  </div>
+</nav>
+
+<div class="simbar" id="simbar" hidden>
+  <div class="wrap sb">
+    <p class="sb-now"><b id="clock">02:00</b> <span id="scnName">Hotel fire</span></p>
+    <label class="sr" for="scenario">Scenario</label>
+    <select id="scenario">
+      <option value="hotel">Hotel fire, 2:00 AM</option>
+      <option value="quake">Earthquake, city centre</option>
+      <option value="flood">River flood, east bank</option>
+    </select>
+    <button id="play" type="button">Pause</button>
+    <label class="sr" for="speed">Speed</label>
+    <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+    <label class="tog"><input id="auto" type="checkbox"> Auto-dispatch</label>
+    <button id="reset" type="button">Restart</button>
+  </div>
+</div>
+
+<main>
+<!-- ================= HOME ================= -->
+<section data-view="home" id="view-home">
+  <div class="hero-band">
+    <div class="wrap hero">
+      <div class="hero-text">
+        <p class="kicker">EDI project · CS-C Group 10 · VIT Pune</p>
+        <h1>Send help where it's needed first.</h1>
+        <p class="lede">When a hotel burns at 2 AM, calls, text messages, alarms, field teams and social media all report the same emergency in different words. RescueSync gathers them on one live map, ranks every incident by how urgent it is, and tells the coordinator which free team to send where. The advice updates every minute as fire spreads, water rises or aftershocks strike.</p>
+        <div class="ctas">
+          <a class="btn primary" href="#command">Open the command centre</a>
+          <button type="button" class="btn ghost" id="heroTour">Take the 1-minute tour</button>
+        </div>
+        <ul class="hero-points">
+          <li>Fires, earthquakes, floods, collapses and accidents</li>
+          <li>Texts from the public, read automatically</li>
+          <li>Routes on real roads, teams tracked by GPS</li>
+          <li>Every score explained, factor by factor</li>
+        </ul>
+      </div>
+      <div class="hero-art">
+        <svg viewBox="0 0 640 500" role="img" aria-label="A hotel on fire at night, with a fire engine raising its ladder to trapped guests and an ambulance waiting">
+          <defs>
+            <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14162b"/><stop offset="1" stop-color="#4a2332"/></linearGradient>
+            <radialGradient id="gGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff8a3d" stop-opacity=".75"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient>
+            <linearGradient id="gRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2733"/><stop offset="1" stop-color="#17151d"/></linearGradient>
+            <linearGradient id="gWall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3d3547"/><stop offset="1" stop-color="#2d2836"/></linearGradient>
+            <clipPath id="cArt"><rect width="640" height="500" rx="22"/></clipPath>
+          </defs>
+          <g clip-path="url(#cArt)">
+          <rect width="640" height="500" fill="url(#gSky)"/>
+          <g fill="#fff"><circle cx="60" cy="50" r="1.6"/><circle cx="140" cy="90" r="1.2"/><circle cx="210" cy="36" r="1.4"/><circle cx="520" cy="44" r="1.6"/><circle cx="590" cy="110" r="1.2"/><circle cx="470" cy="96" r="1"/><circle cx="96" cy="140" r="1"/></g>
+          <circle cx="560" cy="80" r="26" fill="#f3e6c8"/><circle cx="571" cy="72" r="24" fill="#1a1a30"/>
+          <ellipse cx="330" cy="150" rx="230" ry="170" fill="url(#gGlow)"/>
+          <!-- far skyline -->
+          <g fill="#3a3150" opacity=".85"><rect x="0" y="250" width="70" height="200"/><rect x="62" y="210" width="50" height="240"/><rect x="108" y="270" width="80" height="180"/><rect x="470" y="230" width="60" height="220"/><rect x="525" y="190" width="56" height="260"/><rect x="578" y="260" width="70" height="190"/></g>
+          <g fill="#7d6a8a" opacity=".5"><rect x="74" y="228" width="8" height="10"/><rect x="92" y="250" width="8" height="10"/><rect x="540" y="210" width="8" height="10"/><rect x="556" y="240" width="8" height="10"/><rect x="490" y="256" width="8" height="10"/><rect x="600" y="280" width="8" height="10"/></g>
+          <!-- smoke -->
+          <g fill="#8d8196">
+            <circle class="smoke" cx="300" cy="70" r="34" opacity=".5"/><circle class="smoke s2" cx="340" cy="52" r="42" opacity=".42"/><circle class="smoke s3" cx="372" cy="80" r="30" opacity=".5"/><circle class="smoke" cx="320" cy="20" r="36" opacity=".3"/>
+          </g>
+          <!-- hotel -->
+          <rect x="226" y="96" width="190" height="354" fill="url(#gWall)"/>
+          <rect x="416" y="110" width="28" height="340" fill="#221e2a"/>
+          <path d="M416 96 L444 110 L416 110Z" fill="#1c1923"/>
+          <rect x="220" y="88" width="202" height="12" rx="2" fill="#4a4156"/>
+          <rect x="250" y="104" width="142" height="18" rx="3" fill="#191720"/>
+          <text x="321" y="117.5" text-anchor="middle" font-size="11" font-weight="700" fill="#f3c86b" letter-spacing="2">HOTEL MERIDIAN</text>
+          <g id="windows"></g>
+          <!-- balconies with guests on 6th floor -->
+          <g fill="#211d28"><rect x="234" y="219" width="70" height="5" rx="1"/><rect x="234" y="208" width="2" height="12"/><rect x="302" y="208" width="2" height="12"/><rect x="234" y="208" width="70" height="2"/></g>
+          <g fill="#f4ead8"><circle cx="252" cy="199" r="4"/><rect x="248" y="203" width="8" height="12" rx="3"/><circle cx="268" cy="199" r="4"/><rect x="264" y="203" width="8" height="12" rx="3"/><circle cx="286" cy="200" r="3.6"/><rect x="282.5" y="203.5" width="7" height="11" rx="3"/></g>
+          <path d="M248 205 l-8 -8" stroke="#f4ead8" stroke-width="2.4" stroke-linecap="round" class="wave"/>
+          <!-- flames -->
+          <g class="flames">
+            <path class="fl" d="M340 176 C 336 150, 352 140, 350 118 C 364 136, 380 146, 374 176 Z" fill="#ff6a2b"/>
+            <path class="fl f2" d="M348 176 C 348 160, 358 152, 358 140 C 366 154, 370 162, 366 176 Z" fill="#ffc94a"/>
+            <path class="fl f3" d="M392 150 C 388 128, 402 118, 400 98 C 414 116, 424 128, 416 150 Z" fill="#ff6a2b"/>
+            <path class="fl" d="M398 150 C 400 136, 406 130, 406 120 C 412 132, 414 140, 410 150 Z" fill="#ffc94a"/>
+            <path class="fl f2" d="M372 412 C 366 392, 380 380, 378 362 C 392 380, 402 392, 396 412 Z" fill="#ff6a2b"/>
+          </g>
+          <!-- ground -->
+          <rect y="446" width="640" height="60" fill="url(#gRoad)"/>
+          <rect y="446" width="640" height="5" fill="#4a4456"/>
+          <g fill="#5d566b"><rect x="20" y="474" width="40" height="4" rx="2"/><rect x="110" y="474" width="40" height="4" rx="2"/><rect x="480" y="474" width="40" height="4" rx="2"/><rect x="570" y="474" width="40" height="4" rx="2"/></g>
+          <!-- ladder -->
+          <g stroke="#d9d4cc" stroke-width="3" stroke-linecap="round"><line x1="150" y1="418" x2="238" y2="226"/><line x1="160" y1="422" x2="248" y2="230"/></g>
+          <g stroke="#d9d4cc" stroke-width="2"><line x1="158" y1="402" x2="168" y2="406"/><line x1="170" y1="376" x2="180" y2="380"/><line x1="182" y1="350" x2="192" y2="354"/><line x1="194" y1="324" x2="204" y2="328"/><line x1="206" y1="298" x2="216" y2="302"/><line x1="218" y1="272" x2="228" y2="276"/><line x1="230" y1="246" x2="240" y2="250"/></g>
+          <path class="spray" d="M250 232 C 290 210, 320 190, 348 168" stroke="#8fd3ff" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="6 8"/>
+          <!-- fire engine -->
+          <ellipse cx="140" cy="468" rx="110" ry="7" fill="#000" opacity=".35"/>
+          <path d="M40 420 h150 v40 h-150z" fill="#c8371e"/>
+          <path d="M190 428 h34 l18 16 v16 h-52z" fill="#a82c17"/>
+          <path d="M196 434 h22 l12 11 h-34z" fill="#9fd0ea"/>
+          <rect x="40" y="420" width="150" height="6" fill="#e2553b"/>
+          <rect x="52" y="436" width="120" height="6" rx="2" fill="#f3e6c8" opacity=".85"/>
+          <rect x="120" y="408" width="50" height="14" rx="3" fill="#6b6774"/>
+          <g fill="#17151d"><circle cx="76" cy="462" r="13"/><circle cx="208" cy="462" r="13"/></g>
+          <g fill="#8a8494"><circle cx="76" cy="462" r="5"/><circle cx="208" cy="462" r="5"/></g>
+          <rect class="lightR" x="200" y="420" width="12" height="7" rx="2" fill="#ff3b30"/><rect class="lightB" x="214" y="420" width="12" height="7" rx="2" fill="#3b8bff"/>
+          <!-- ambulance -->
+          <ellipse cx="528" cy="468" rx="78" ry="6" fill="#000" opacity=".35"/>
+          <path d="M466 418 h90 v42 h-90z" fill="#f4f1ec"/>
+          <path d="M556 428 h22 l16 16 v16 h-38z" fill="#e6e1d9"/>
+          <path d="M560 433 h14 l10 11 h-24z" fill="#9fd0ea"/>
+          <rect x="466" y="440" width="90" height="6" fill="#c8371e"/>
+          <path d="M504 424 h8 v6 h6 v8 h-6 v6 h-8 v-6 h-6 v-8 h6z" fill="#c8371e"/>
+          <g fill="#17151d"><circle cx="490" cy="462" r="11"/><circle cx="570" cy="462" r="11"/></g>
+          <g fill="#8a8494"><circle cx="490" cy="462" r="4"/><circle cx="570" cy="462" r="4"/></g>
+          <rect class="lightB" x="548" y="412" width="10" height="6" rx="2" fill="#3b8bff"/><rect class="lightR" x="560" y="412" width="10" height="6" rx="2" fill="#ff3b30"/>
+          <!-- signal arcs from engine -->
+          <g fill="none" stroke="#f3c86b" stroke-width="2.5" stroke-linecap="round" opacity=".8"><path class="arc" d="M120 398 a 18 18 0 0 1 24 0"/><path class="arc a2" d="M112 388 a 30 30 0 0 1 40 0"/></g>
+          </g>
+        </svg>
+        <a class="hero-card" href="#command" id="heroCard" aria-label="Open the command centre">
+          <span class="hc-l">Send help here next</span>
+          <b id="hcWhat">Loading…</b>
+          <span id="hcWhy" class="hc-why"></span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2 class="sec">One emergency, a hundred messages</h2>
+      <p class="sec-lede">Big emergencies fail on coordination, not effort. Information arrives scattered and late, the situation keeps changing, and there are never enough teams. RescueSync is built for the hour when all of that happens at once.</p>
+      <div class="cards4" id="problemCards"></div>
+    </div>
+  </div>
+
+  <div class="band tint">
+    <div class="wrap">
+      <h2 class="sec">How RescueSync decides, in four steps</h2>
+      <ol class="steps" id="steps"></ol>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2 class="sec">Built for how emergencies really unfold</h2>
+      <p class="sec-lede">Help travels on real roads, people send texts in their own words, and teams don't stay where they were last seen.</p>
+      <div class="feats">
+        <a class="feat" href="#messages">
+          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#1d1b2a"/><rect x="92" y="10" width="116" height="170" rx="16" fill="#f4f1ec"/><rect x="102" y="30" width="84" height="34" rx="10" fill="#e3ddd2"/><text x="110" y="45" font-size="9" fill="#3b352f">pls help stuck on</text><text x="110" y="57" font-size="9" fill="#3b352f">balcony 6th floor</text><rect x="118" y="72" width="80" height="44" rx="10" fill="#c8371e"/><text x="125" y="87" font-size="9" fill="#fff">We're on it.</text><text x="125" y="99" font-size="9" fill="#fff">Shut the door,</text><text x="125" y="111" font-size="9" fill="#fff">wave a cloth.</text><rect x="102" y="124" width="70" height="22" rx="10" fill="#e3ddd2"/><text x="110" y="139" font-size="9" fill="#3b352f">3 of us + mom</text><g fill="#f3c86b"><rect x="224" y="40" width="58" height="16" rx="8"/><rect x="224" y="62" width="44" height="16" rx="8"/><rect x="224" y="84" width="54" height="16" rx="8"/></g><g font-size="8.5" font-weight="700" fill="#1d1b2a"><text x="232" y="51">Trapped</text><text x="232" y="73">3 people</text><text x="232" y="95">Hotel, 6th</text></g></svg>
+          <b>Texts, read automatically</b><span>Type of emergency, head count and place are picked out of everyday messages, even Hinglish. Missing details are asked for, and senders get updates until help arrives.</span>
+        </a>
+        <a class="feat" href="#command">
+          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#efebe3"/><g stroke="#fff" stroke-width="16"><path d="M0 50H300M0 125H300M75 0V170M190 0V170"/></g><path d="M0 50H300M75 0V170" stroke="#fbd98a" stroke-width="12"/><rect x="183" y="80" width="14" height="30" fill="#d0312d"/><rect x="183" y="80" width="14" height="6" fill="#fff"/><rect x="183" y="98" width="14" height="6" fill="#fff"/><path d="M30 50H75V125H250" fill="none" stroke="#2f7de1" stroke-width="5" stroke-dasharray="9 6" stroke-linecap="round"/><circle cx="250" cy="125" r="9" fill="#c8371e" stroke="#fff" stroke-width="3"/><rect x="18" y="40" width="26" height="20" rx="5" fill="#c8371e" stroke="#fff" stroke-width="2"/><text x="31" y="54" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">F</text><text x="210" y="98" font-size="10" font-weight="700" fill="#5a4a3a">Debris</text></svg>
+          <b>Routes on real roads</b><span>Travel times follow the street grid, main roads are faster, and closures such as debris or a flooded bridge send teams the long way round. Boats can cross what trucks can't.</span>
+        </a>
+        <a class="feat" href="#teams">
+          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#1d1c1f"/><g stroke="#3e3c45" stroke-width="14"><path d="M0 60H300M0 130H300M110 0V170M230 0V170"/></g><polyline points="30,130 70,130 110,130 110,95 110,60 150,60 190,60" fill="none" stroke="#2fae6b" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><circle cx="214" cy="60" r="20" fill="none" stroke="#2fae6b" stroke-width="2.5" opacity=".7"/><path d="M228 60l-10-7v14z" fill="#d9731a"/><rect x="199" y="49" width="30" height="22" rx="6" fill="#d9731a" stroke="#fff" stroke-width="2"/><text x="214" y="65" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">R</text><rect x="20" y="14" width="120" height="30" rx="8" fill="#26252a" stroke="#3e3c45"/><text x="30" y="33" font-size="11" fill="#cfc8bd">32 km/h · Station Rd</text></svg>
+          <b>GPS tracking of teams</b><span>Every team reports its position, speed and heading. Trails show where they've been. A responder's phone can share its real location from the responder screen.</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="band tint">
+    <div class="wrap">
+      <h2 class="sec">Right now in the simulation</h2>
+      <div class="live-cards" id="liveCards"></div>
+    </div>
+  </div>
+
+  <div class="band dark">
+    <div class="wrap">
+      <h2 class="sec">Tested on 200 simulated emergencies</h2>
+      <div class="bigstats">
+        <div><b><span data-res="fast"></span>%</b><span>faster to critical emergencies than first come, first served (<span data-res="us"></span> vs <span data-res="them"></span> min)</span></div>
+        <div><b><span data-res="less"></span>%</b><span>less time people spend waiting for help</span></div>
+        <div><b>200/200</b><span>simulated emergencies fully resolved</span></div>
+      </div>
+      <p class="btnrow"><a class="btn primary big" href="#race">Watch RescueSync race</a> <a class="btn light" href="#results">See all the results</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMMAND CENTRE ================= -->
+<section data-view="command" id="view-command" hidden>
+  <div class="wrap page ops">
+    <div class="ops-top">
+      <h1 id="finding" class="finding">Loading situation…</h1>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="board">
+      <figure class="mapbox livemap" id="mapbox">
+        <div class="maptools">
+          <div class="layers" role="group" aria-label="Map layers">
+            <label><input type="checkbox" data-layer="routes" checked> Routes</label>
+            <label><input type="checkbox" data-layer="trails" checked> GPS trails</label>
+            <label><input type="checkbox" data-layer="haz" checked> Hazards</label>
+          </div>
+          <span class="maplive" id="mapLive"><i></i>GPS fix every minute</span>
+        </div>
+        <svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Live incident map with teams, routes and road closures"></svg>
+        <div class="maplegend" aria-hidden="true">
+          <span><i class="lp hi"></i>Critical</span><span><i class="lp mid"></i>Serious</span><span><i class="lp lo"></i>Lower</span>
+          <span><b class="lt f">F</b>Fire</span><span><b class="lt r">R</b>Rescue</span><span><b class="lt m">+</b>Medical</span><span><b class="lt b">B</b>Boat</span>
+          <span><i class="lroute"></i>Route</span><span><i class="ltrail"></i>GPS trail</span><span><i class="lclosed"></i>Road closed</span><span class="lscale">One block ≈ 1 km</span>
+        </div>
+        <div id="detail" class="detail"></div>
+      </figure>
+      <aside class="side">
+        <div class="tabs" role="tablist" aria-label="Command centre panels">
+          <button type="button" role="tab" data-tab="recs" aria-selected="true">Next actions <span class="badge" id="tbRecs" hidden></span></button>
+          <button type="button" role="tab" data-tab="msgs" aria-selected="false">Texts <span class="badge" id="tbMsgs" hidden></span></button>
+          <button type="button" role="tab" data-tab="radio" aria-selected="false">Radio</button>
+        </div>
+        <div class="tabp recs" data-p="recs">
+          <div class="rhead">
+            <h2>Send help here next</h2>
+            <button id="approveAll" type="button" class="primary">Approve all</button>
+          </div>
+          <ol id="recs"></ol>
+        </div>
+        <div class="tabp" data-p="msgs" hidden>
+          <div class="rhead"><h2>Texts from the public</h2><a class="btn" href="#messages">Open messages</a></div>
+          <ol id="miniThreads" class="mini-threads"></ol>
+        </div>
+        <div class="tabp" data-p="radio" hidden>
+          <div class="rhead"><h2>Radio</h2><span class="muted">What the crews are saying</span></div>
+          <ol id="radio" class="radio"></ol>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MESSAGES ================= -->
+<section data-view="messages" id="view-messages" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English or Hinglish, typos and all. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
+    <div class="msgs">
+      <aside class="threads" aria-label="Conversations"><ol id="threads"></ol></aside>
+      <section class="conv" id="conv" aria-live="polite"></section>
+      <aside class="trybox">
+        <h2>Try it yourself</h2>
+        <p class="muted">Send a text as a member of the public. It goes through the same pipeline as everyone else's.</p>
+        <div class="phone-frame">
+          <div class="pf-top"><span class="pf-av">RS</span><span><b>RescueSync 112</b><small>Control room</small></span></div>
+          <div class="pf-body" id="pfBody"></div>
+          <form id="pfForm" class="pf-form" autocomplete="off">
+            <label class="sr" for="pfText">Message</label>
+            <input id="pfText" maxlength="320" placeholder="Text message">
+            <button type="submit" class="primary" aria-label="Send">↑</button>
+          </form>
+        </div>
+        <div class="pf-ex" id="pfEx"></div>
+        <label class="tog"><input type="checkbox" id="pfLoc"> Share my phone's location</label>
+        <figure class="mapbox pick" id="pfMapBox" hidden>
+          <svg id="pfMap" viewBox="0 0 1000 600" role="img" aria-label="Map for choosing where the phone is"></svg>
+          <figcaption id="pfLocTxt">Click the map to set where your phone is.</figcaption>
+        </figure>
+      </aside>
+    </div>
+    <p class="muted">Names, numbers and messages in the scenarios are made up. With the server running, a real SMS gateway can post to <code>/api/sms</code> (form fields From and Body) and the reply goes back as TwiML.</p>
+  </div>
+</section>
+
+<!-- ================= 3D SIMULATION ================= -->
+<section data-view="sim" id="view-sim" hidden>
+  <div class="wrap page sim-head">
+    <div class="ph">
+      <div>
+        <h1 id="simTitle">What happens, step by step</h1>
+        <p class="sec-lede" id="simLede">A 3D walk-through of each scenario. Scroll down to move through each step, scroll up to rewind, or press Play.</p>
+      </div>
+      <div class="sim-acts"><button type="button" class="primary" id="simPlay">Play</button></div>
+    </div>
+    <div class="chapters" id="simChapters" role="group" aria-label="Choose a scenario">
+      <button type="button" data-story="hotel" aria-pressed="true"><b>1</b> Hotel fire</button>
+      <button type="button" data-story="quake" aria-pressed="false"><b>2</b> Earthquake</button>
+      <button type="button" data-story="flood" aria-pressed="false"><b>3</b> Flood</button>
+    </div>
+  </div>
+  <div class="story" id="story">
+    <div class="stage" id="stage">
+      <canvas id="simCanvas" aria-label="3D model of the hotel fire and the rescue"></canvas>
+      <div class="sim-labels" id="simLabels"></div>
+      <div class="hud" id="hud"></div>
+      <div class="scard3" aria-live="polite">
+        <p class="sc-n" id="scN">Step 1</p>
+        <h2 id="scTitle">—</h2>
+        <p id="scText">—</p>
+        <div class="sc-prog"><i id="scBar"></i></div>
+      </div>
+      <ol class="rail" id="rail" aria-label="Jump to a step"></ol>
+      <p class="cue" id="cue">Scroll to start ↓</p>
+      <div class="sim-fail" id="simFail" hidden><p>The 3D view needs WebGL, which this browser has turned off. The step captions still work as you scroll.</p></div>
+    </div>
+  </div>
+  <div class="wrap story-end">
+    <p>That's the whole story: every report on one map, every incident ranked, the right team sent on the most valuable trip, and gaps flagged before they cost lives.</p>
+    <button type="button" id="simReplay">Replay from the start</button>
+    <a class="btn primary" href="#command">Try it live in the command centre</a>
+    <p class="muted">An illustration of the scenarios. People, places and numbers are simulated sample data.</p>
+  </div>
+</section>
+
+<!-- ================= INCIDENTS ================= -->
+<section data-view="incidents" id="view-incidents" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Incidents</h1><p class="sec-lede">Every reported emergency, highest priority first. Click a row to open it on the command centre map.</p></div></div>
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Show">
+        <button type="button" data-f="open" class="on">Open</button><button type="button" data-f="done">Resolved</button><button type="button" data-f="all">All</button>
+      </div>
+      <label class="sr" for="incSearch">Search incidents</label>
+      <input id="incSearch" type="search" placeholder="Search by name or type">
+      <span class="grow"></span>
+      <button type="button" data-dl="incidents">Download CSV</button>
+    </div>
+    <div class="scroll card-like"><table id="incTable" class="stack">
+      <thead><tr><th>Priority</th><th>Incident</th><th>At risk</th><th>Injured</th><th>Hazard</th><th>Help</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+
+    <div class="two" id="reportWrap">
+      <form id="report" class="report" autocomplete="off">
+        <h2>Report an emergency</h2>
+        <p class="muted">Reports near an existing incident of the same type are merged, so ten callers about one balcony don't become ten incidents.</p>
+        <div class="grid">
+          <label>What's happening<input id="rTitle" required maxlength="80" placeholder="e.g. Smoke on 5th floor, east corridor"></label>
+          <label>Type
+            <select id="rType">
+              <option value="fire">Fire</option><option value="trapped">People trapped</option><option value="collapse">Structural collapse</option>
+              <option value="flood">Flooding</option><option value="accident">Accident</option><option value="medical">Medical only</option>
+            </select>
+          </label>
+          <label>People at risk<input id="rPeople" type="number" min="0" max="500" value="3"></label>
+          <label>Injured<input id="rInjured" type="number" min="0" max="500" value="0"></label>
+          <label>Hazard level <output id="rHazOut">50%</output><input id="rHazard" type="range" min="0" max="100" value="50"></label>
+          <label>Source
+            <select id="rSource"><option>Phone call</option><option>Field team</option><option>Social media</option><option>Sensor / alarm</option></select>
+          </label>
+        </div>
+        <p class="loc" id="rLoc">Location: click the map to place the report.</p>
+        <button type="submit" class="primary">Add report</button>
+      </form>
+      <figure class="mapbox pick">
+        <svg id="pickMap" viewBox="0 0 1000 600" role="img" aria-label="Map for placing a new report"></svg>
+        <figcaption>Click where the emergency is.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TEAMS ================= -->
+<section data-view="teams" id="view-teams" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Teams and resources</h1><p class="sec-lede">Who is free, who is on the way and who is working on site, with each team's latest GPS fix. Matching picks the free team of the right kind that can get there quickest by road.</p></div></div>
+    <div class="kinds" id="kinds"></div>
+    <div class="tcards" id="teamCards"></div>
+    <h2 class="sec2">Hospital beds</h2>
+    <div id="hosp" class="hosp"></div>
+  </div>
+</section>
+
+<!-- ================= SCENARIOS ================= -->
+<section data-view="scenarios" id="view-scenarios" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">Three simulated emergencies, each with a scripted timeline of new reports and changes. Pick one to run it in the command centre.</p></div></div>
+    <div class="scn" id="scnCards"></div>
+    <h2 class="sec2" id="tlTitle">Timeline</h2>
+    <ol class="timeline" id="timeline"></ol>
+    <p class="muted">All scenarios, places, teams and numbers are made-up sample data for the demo.</p>
+  </div>
+</section>
+
+<!-- ================= ACTIVITY ================= -->
+<section data-view="activity" id="view-activity" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Activity</h1><p class="sec-lede">How the situation has changed minute by minute since the scenario started, and everything that happened.</p></div></div>
+    <div class="chartbox">
+      <div class="legend"><span class="lg a">People at risk</span><span class="lg b">Open incidents</span><span class="lg c">Free teams</span></div>
+      <svg id="chart" role="img" aria-label="People at risk, open incidents and free teams over time"></svg>
+    </div>
+    <div class="ph2"><h2 class="sec2">Situation log</h2><span class="grow"></span><button type="button" data-dl="log">Download log</button><button type="button" data-dl="report" class="primary">Situation report</button></div>
+    <ol id="log" class="log"></ol>
+  </div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section data-view="how" id="view-how" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>How it works</h1><p class="sec-lede">Every incident gets a priority score from 0 to 100, recalculated every minute. Teams are then matched to the unmet needs of the highest-scoring incidents first.</p></div></div>
+    <div class="calc">
+      <form class="calc-in" id="calc">
+        <h2>Try the priority score</h2>
+        <label>Hazard intensity <output id="oH">60%</output><input id="cH" type="range" min="0" max="100" value="60"></label>
+        <label>People at risk <output id="oP">8</output><input id="cP" type="range" min="0" max="40" value="8"></label>
+        <label>Injured <output id="oJ">2</output><input id="cJ" type="range" min="0" max="25" value="2"></label>
+        <label>Minutes without help <output id="oT">5</output><input id="cT" type="range" min="0" max="45" value="5"></label>
+        <label>Needs already covered <output id="oC">0%</output><input id="cC" type="range" min="0" max="100" step="25" value="0"></label>
+        <label class="tog"><input id="cW" type="checkbox" checked> Situation getting worse</label>
+      </form>
+      <div class="calc-out">
+        <div class="gauge"><b id="cScore">0</b><span id="cBand">priority</span></div>
+        <div class="brk big" id="cBrk"></div>
+        <p class="formula">Score = 8 + 0.35 × hazard + 1.6 × people (max 25) + 2.2 × injured (max 15) + 12 if worsening + 0.6 × minutes waiting (max 30) − 22 × share of needs covered</p>
+      </div>
+    </div>
+    <h2 class="sec2">Which trip is worth more?</h2>
+    <p class="sec-lede">One free fire team, two fires. A closer fire can be the better trip even if it is less urgent. Move the sliders.</p>
+    <div class="trip" id="trip">
+      <div class="tp" data-k="a"><h3>Fire A</h3>
+        <label>How urgent <output>70</output><input type="range" min="10" max="100" value="70" data-f="u"></label>
+        <label>Drive (minutes) <output>14</output><input type="range" min="1" max="30" value="14" data-f="d"></label>
+        <div class="tp-bar"><i></i></div><b class="tp-v"></b></div>
+      <div class="tp-team" aria-hidden="true"><svg viewBox="0 0 64 40"><rect x="4" y="12" width="38" height="18" rx="3" fill="var(--acc)"/><rect x="42" y="17" width="16" height="13" rx="2" fill="var(--acc)"/><circle cx="16" cy="32" r="5" fill="var(--ink)"/><circle cx="48" cy="32" r="5" fill="var(--ink)"/><rect x="10" y="7" width="26" height="4" rx="2" fill="var(--muted)"/></svg><span id="tripPick"></span></div>
+      <div class="tp" data-k="b"><h3>Fire B</h3>
+        <label>How urgent <output>50</output><input type="range" min="10" max="100" value="50" data-f="u"></label>
+        <label>Drive (minutes) <output>4</output><input type="range" min="1" max="30" value="4" data-f="d"></label>
+        <div class="tp-bar"><i></i></div><b class="tp-v"></b></div>
+    </div>
+    <p class="formula">Trip value = (urgency + 2 × people) ÷ (drive minutes + 3). Urgency also counts how bad the incident will be in 10 minutes if nobody comes.</p>
+    <h2 class="sec2">Then teams are matched</h2>
+    <ol class="steps small" id="rules"></ol>
+    <h2 class="sec2">How the system is connected</h2>
+    <div class="arch" id="arch"></div>
+  </div>
+</section>
+
+<!-- ================= RACE ================= -->
+<section data-view="race" id="view-race" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Race: who gets help there faster?</h1><p class="sec-lede">The same disaster on two maps: a rival (blue) against RescueSync (red). Fewer people waiting is better.</p></div></div>
+
+    <div class="race-setup">
+      <div class="rs-step"><span class="rs-n">1</span><div><b>Pick a disaster</b>
+        <div class="pickrow" id="raceScn">
+          <button type="button" class="pk on" data-k="hotel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-7z"/></svg>Hotel fire</button>
+          <button type="button" class="pk" data-k="quake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2-5 4 10 3-7 2 2h5"/></svg>Earthquake</button>
+          <button type="button" class="pk" data-k="flood"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c3 0 3-2 6-2s3 2 6 2 3-2 6-2M2 20c3 0 3-2 6-2s3 2 6 2 3-2 6-2"/><path d="M12 3v7"/></svg>Flood</button>
+        </div></div></div>
+      <div class="rs-step"><span class="rs-n">2</span><div><b>Pick the rival</b>
+        <div class="pickrow" id="raceRival">
+          <button type="button" class="pk on" data-r="human"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>You</button>
+          <button type="button" class="pk" data-r="fcfs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg>First come, first served</button>
+          <button type="button" class="pk" data-r="nearest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>Nearest first</button>
+          <button type="button" class="pk" data-r="priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/></svg>RescueSync v1</button>
+        </div></div></div>
+      <div class="rs-step"><span class="rs-n">3</span><div><b>Go</b>
+        <div class="pickrow">
+          <button type="button" class="btn primary big" id="raceGo">Start the race</button>
+          <button type="button" class="btn" id="raceReset">Reset</button>
+          <div class="seg" id="raceSpeed" role="group" aria-label="Speed"><button type="button" class="on" data-s="1">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button></div>
+          <span class="race-clock" id="raceClock"></span>
+        </div></div></div>
+    </div>
+
+    <div class="race-board" id="raceBoard">
+      <div class="rside a">
+        <div class="rs-head"><span class="sw a"></span><div><b id="raceNameA">You</b><small id="raceSubA"></small></div></div>
+        <div class="rs-nums"><div><b id="raceWaitA">0</b><span>waiting now</span></div><div><b id="raceHelpA">0</b><span>helped</span></div><div><b id="raceTotalA">0</b><span>total waiting</span></div></div>
+        <div class="mapbox livemap rmap"><svg id="raceMapA" viewBox="0 0 1000 600" role="img" aria-label="Rival's map"></svg></div>
+        <div class="race-pick" id="racePick"><p id="racePickHint"></p><div class="tbtns" id="racePickTeams"></div></div>
+      </div>
+      <div class="rside b">
+        <div class="rs-head"><span class="sw b"></span><div><b>RescueSync</b><small>Picks the most valuable trip for each team</small></div></div>
+        <div class="rs-nums"><div><b id="raceWaitB">0</b><span>waiting now</span></div><div><b id="raceHelpB">0</b><span>helped</span></div><div><b id="raceTotalB">0</b><span>total waiting</span></div></div>
+        <div class="mapbox livemap rmap"><svg id="raceMapB" viewBox="0 0 1000 600" role="img" aria-label="RescueSync's map"></svg></div>
+      </div>
+    </div>
+
+    <div class="race-under">
+      <div class="rcard">
+        <h2>People waiting, minute by minute</h2>
+        <div class="race-chart" id="raceChart"></div>
+        <div class="race-tot"><div><span class="sw a"></span><span class="rt-t"><i id="raceBarA"></i></span></div><div><span class="sw b"></span><span class="rt-t"><i id="raceBarB"></i></span></div></div>
+      </div>
+      <div class="rcard" id="raceStudy" hidden>
+        <h2>Games played</h2>
+        <p class="rc-sub" id="raceStudySum"></p>
+        <div class="scroll"><table class="mini"><thead><tr><th>Disaster</th><th>You</th><th>RescueSync</th><th>Teams</th><th>To decide</th></tr></thead><tbody id="raceStudyRows"></tbody></table></div>
+        <p class="btnrow"><button type="button" class="btn" id="raceStudyCsv">Download as CSV</button> <button type="button" class="btn ghost" id="raceStudyClear">Clear</button></p>
+      </div>
+    </div>
+
+    <div class="race-end" id="raceEnd" hidden>
+      <h2 id="raceEndT"></h2>
+      <div class="re-bars">
+        <div><span id="raceEndNameA">You</span><span class="re-t"><i class="a" id="raceEndBarA"></i></span><b id="raceEndA"></b></div>
+        <div><span>RescueSync</span><span class="re-t"><i class="b" id="raceEndBarB"></i></span><b id="raceEndB"></b></div>
+      </div>
+      <p class="muted">Total person-minutes of waiting. <span id="raceEndNote"></span> Click to close.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section data-view="results" id="view-results" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Does it really help?</h1><p class="sec-lede">We ran 200 simulated disasters with six different ways of sending teams, and timed every trip along the roads.</p></div>
+      <a class="btn primary big" href="#race">Watch a race</a></div>
+    <div class="rwins" id="rwins"></div>
+
+    <div class="rcard">
+      <div class="rc-h"><h2>Six ways of sending help</h2>
+        <div class="seg big" id="rmetric" role="group" aria-label="Measure"><button type="button" class="on" data-m="criticalResponse">Time to critical</button><button type="button" data-m="exposure">Time people waited</button><button type="button" data-m="allResolvedAt">All cleared</button></div></div>
+      <p class="rc-sub" id="rbarsT"></p>
+      <div class="rbars" id="rbars"></div>
+      <p class="rc-foot">The thin line on each bar is the 95% range. <span id="rsig"></span></p>
+    </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <h2>Fast or thorough?</h2>
+        <p class="rc-sub">Each dot is one method. Lower and further left is better.</p>
+        <div class="rscatter" id="rscatter"></div>
+      </div>
+      <div class="rcard">
+        <h2>Do the exact weights matter?</h2>
+        <p class="rc-sub">We changed each part of the priority score by 20% up and down. Minutes to reach critical emergencies:</p>
+        <div class="tornado" id="rtornado"></div>
+        <p class="rc-foot" id="rtornadoNote"></p>
+      </div>
+    </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <h2>Reading texts from the public</h2>
+        <p class="rc-sub">Tested on <span id="rsmsN"></span> new messages in English, Hinglish and Marathi that were not used while building it.</p>
+        <div class="smbars" id="rsms"></div>
+        <p class="rc-foot"><i class="key b"></i>first version <i class="key a"></i>now</p>
+      </div>
+      <div class="rcard">
+        <h2>The three scenarios</h2>
+        <p class="rc-sub">Total time people waited. Shorter is better.</p>
+        <div class="rnamed" id="rnamed"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section data-view="about" id="view-about" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>About the project</h1><p class="sec-lede">RescueSync is our Engineering Design and Innovation (EDI) project, Division CS-C, Group 10, Department of Engineering Science and Humanities, Vishwakarma Institute of Technology, Pune, 2026–27.</p></div></div>
+    <div class="about">
+      <div class="ab-main">
+        <h2>The problem</h2>
+        <p>During a disaster, many emergencies happen at once. Reports arrive from phone calls, field teams, alarms and social media, often describing the same event differently. The situation changes every few minutes, and rescue teams, ambulances and boats are limited. Without a clear view, coordinators can send help to the wrong place or too late.</p>
+        <h2>Our solution</h2>
+        <p>One platform that connects emergency reports, affected locations, rescue teams and available resources. It merges duplicate reports, scores each incident with an explainable formula, picks the most valuable trip for each free team (urgency against drive time), looks 10 minutes ahead at incidents that are getting worse, flags gaps where no team is free, and keeps the coordinator and every responder's phone in sync.</p>
+        <h2>Future scope</h2>
+        <h3 class="h3s">Done in the second half of the semester</h3>
+        <ul class="ticks">
+          <li>Road travel times on the street grid, with closures and faster main roads</li>
+          <li>Reports by SMS, read automatically in English and Hinglish, with replies and updates</li>
+          <li>GPS tracking of teams, including a responder's real phone location</li>
+          <li>Travel-aware matching and a 10-minute look-ahead for spreading incidents</li>
+          <li>Tested against five other methods on 200 simulated disasters, with statistics</li>
+          <li>Text reader checked on 120 hand-labelled messages</li>
+          <li>Race page: people can play against RescueSync, and their games are recorded</li>
+        </ul>
+        <h3 class="h3s">Next</h3>
+        <ul class="ticks soon">
+          <li>Real city maps from OpenStreetMap and live traffic</li>
+          <li>WhatsApp and voice calls, in more Indian languages</li>
+          <li>Live hospital bed counts</li>
+          <li>A user study with real coordinators using the Race page</li>
+        </ul>
+      </div>
+      <aside class="ab-side">
+        <div class="fact"><span>Division and group</span><b>CS-C, Group 10</b></div>
+        <div class="fact"><span>Course</span><b>EDI 1, January 2027 assessment</b></div>
+        <div class="fact"><span>Institute</span><b>Vishwakarma Institute of Technology, Pune</b></div>
+        <div class="fact"><span>Built with</span><b>HTML, CSS, JavaScript, Node.js, SQLite, Server-Sent Events, three.js, Geolocation API</b></div>
+        <div class="fact"><span>Source code</span><b><a href="https://github.com/ChinmayKappe/rescuesync">github.com/ChinmayKappe/rescuesync</a></b></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DOWNLOADS ================= -->
+<section data-view="downloads" id="view-downloads" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Downloads</h1><p class="sec-lede">Install RescueSync as an app, and save the current situation as a report or as data files for records, reviews and analysis.</p></div></div>
+    <div class="install">
+      <div>
+        <h2>Install RescueSync as an app</h2>
+        <p>Works on Android, Windows, macOS, Linux and iPhone. It opens in its own window, with an icon on your home screen or desktop.</p>
+        <p><button type="button" class="primary" id="installBtn">Install the app</button></p>
+        <p class="muted" id="installNote"></p>
+      </div>
+      <ol class="how-inst">
+        <li><b>Android and Chrome or Edge on a computer:</b> press Install the app, or open the browser menu and choose Install app.</li>
+        <li><b>iPhone and iPad:</b> open the site in Safari, tap Share, then Add to Home Screen.</li>
+        <li><b>Field teams:</b> install the responder screen the same way, so each team has it one tap away.</li>
+      </ol>
+    </div>
+    <h2 class="sec2">Reports and data</h2>
+    <div class="dl" id="dlList"></div>
+    <p class="muted" id="dlNote">Files reflect the simulation at the moment you download them.</p>
+    <div class="copybox" id="copyBox" hidden>
+      <p class="muted">This page can't save files here, so the content is shown below instead. Select it and copy it into a file.</p>
+      <textarea id="copyText" readonly rows="10" aria-label="File content"></textarea>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap fgrid">
+    <div>
+      <span class="brand"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--acc)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>RescueSync</span>
+      <p>Smart emergency coordination. An EDI project by CS-C Group 10, VIT Pune.</p>
+    </div>
+    <nav aria-label="Footer" id="footLinks"></nav>
+  </div>
+</footer>
+
+<div class="tour" id="tour" hidden>
+  <div class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tourTitle">
+    <p class="tour-n" id="tourN"></p>
+    <h3 id="tourTitle"></h3>
+    <p id="tourText"></p>
+    <div class="tour-acts">
+      <button type="button" id="tourSkip">Skip</button>
+      <span class="grow"></span>
+      <button type="button" id="tourBack">Back</button>
+      <button type="button" id="tourNext" class="primary">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="data.js"></script>
+<script src="comms.js"></script>
+<script src="engine.js"></script>
+<script src="map.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="sim3d.js"></script>
+<script src="results.js"></script>
+<script src="app.js"></script>
+<script src="results-ui.js"></script>
+<script src="race.js"></script>
+</body>
+</html>

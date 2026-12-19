@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RescueSync responder</title>
+<meta name="claude:search" content="Responder screen for RescueSync field teams. A team picks its name, sees its current assignment and travel time, reports arrival or that it is free again, and sends updated head counts from the scene. Phone-sized, stone, black and brick red.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16141f">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+.phone{max-width:520px;margin:0 auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.card h2{font-size:24px}
+.big{display:grid;gap:10px;margin-top:14px}
+.big button{min-height:56px;font-size:18px}
+.report .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+label.pick{display:grid;gap:4px;font-weight:500}
+label.pick select{width:100%}
+.mini{margin-top:12px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.mini svg{display:block;width:100%;height:auto;background:var(--m-land)}
+.dirs{margin:10px 0 0;padding-inline-start:22px;display:grid;gap:4px}
+.dirs li::marker{color:var(--acc);font-weight:700}
+.gpsbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.gpsbox p{margin:0}
+.gps-on{color:#2fae6b;font-weight:700}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--acc)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      Responder
+    </a>
+    <span id="mode" class="mode">Connecting…</span>
+  </div>
+</header>
+<main class="phone">
+  <label class="pick">Your team<select id="team"></select></label>
+  <div id="job" class="card"><p class="muted">Waiting for the server…</p></div>
+  <div class="card gpsbox">
+    <div><b>Location sharing</b><p class="muted" id="gpsTxt">Share this phone's GPS so the coordinator sees exactly where your team is.</p></div>
+    <button type="button" id="gpsBtn">Share my location</button>
+  </div>
+  <form id="upd" class="card report" hidden>
+    <h2>Update from the scene</h2>
+    <p class="muted">Correct the numbers so the coordinator's priorities stay accurate.</p>
+    <div class="grid">
+      <label>At risk<input id="uPeople" type="number" min="0" max="500"></label>
+      <label>Injured<input id="uInjured" type="number" min="0" max="500"></label>
+      <label>Hazard %<input id="uHazard" type="number" min="0" max="100"></label>
+    </div>
+    <p><button type="submit" class="primary">Send update</button></p>
+  </form>
+</main>
+<p id="toast" class="toast" role="status" hidden></p>
+<script src="map.js"></script>
+<script src="team.js"></script>
+</body>
+</html>

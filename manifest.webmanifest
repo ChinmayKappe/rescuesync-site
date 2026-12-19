@@ -1,0 +1,20 @@
+{
+  "name": "RescueSync",
+  "short_name": "RescueSync",
+  "description": "Smart emergency coordination: ranks incidents and recommends which rescue team to send where.",
+  "start_url": "./index.html#command",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#16141f",
+  "theme_color": "#16141f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Command centre", "url": "./index.html#command" },
+    { "name": "Report an emergency", "url": "./index.html#incidents" },
+    { "name": "Responder screen", "url": "./team.html" }
+  ]
+}

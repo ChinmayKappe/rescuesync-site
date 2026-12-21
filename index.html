@@ -51,7 +51,8 @@
   <div class="dr-foot">
     <button type="button" id="drawerTour" class="primary">Take the guided tour</button>
     <a class="btn" id="drawerTeam" href="team.html">Open responder screen</a>
-    <p class="muted" id="drawerTeamNote">The responder screen needs the server running (npm start).</p>
+    <a class="btn" id="drawerHosp" href="hospital.html">Open hospital desk</a>
+    <p class="muted" id="drawerTeamNote">The responder screen and hospital desk need the server running (npm start).</p>
   </div>
 </nav>
 
@@ -175,6 +176,26 @@
     </div>
   </div>
 
+  <div class="band qband" id="questions">
+    <div class="wrap">
+      <p class="kicker">The two questions every control room must answer</p>
+      <div class="qgrid">
+        <article class="qbig">
+          <h2><span class="qn">1</span>How do we find out about an emergency?</h2>
+          <p class="sec-lede">From every channel people already use. Each report is read automatically, placed on the map, and joined with other reports of the same emergency, so ten calls about one fire become one incident.</p>
+          <div class="hub" id="homeHeard"></div>
+          <p class="qlive" id="homeHeardLive"></p>
+        </article>
+        <article class="qbig">
+          <h2><span class="qn">2</span>How do we know it's over?</h2>
+          <p class="sec-lede">A team saying "done" is not enough. An incident closes only when four separate checks agree, each one recorded with its time.</p>
+          <div id="homeDone"></div>
+          <p class="qlive" id="homeDoneLive"></p>
+        </article>
+      </div>
+    </div>
+  </div>
+
   <div class="band">
     <div class="wrap">
       <h2 class="sec">One emergency, a hundred messages</h2>
@@ -211,7 +232,38 @@
     </div>
   </div>
 
-  <div class="band tint">
+  <div class="band tint" id="realworld">
+    <div class="wrap">
+      <h2 class="sec">Ready for a real control room</h2>
+      <p class="sec-lede">The same system that runs the demo plugs into real phone lines, official alerts and hospitals, using open international standards.</p>
+      <div class="rw">
+        <div class="rw-col">
+          <h3>Comes in</h3>
+          <div class="rw-i" style="--c:#c8371e"><span>☎</span><b>Voice calls</b><small>Caller speaks English, Hindi or Marathi; speech becomes text</small></div>
+          <div class="rw-i" style="--c:#2f6b4f"><span>✉</span><b>SMS and WhatsApp</b><small>Through any Twilio-style gateway, replies in the sender's language</small></div>
+          <div class="rw-i" style="--c:#6b3fa0"><span>⚠</span><b>Official alerts</b><small>USGS earthquakes, UN GDACS, rain warnings, any CAP 1.2 alert</small></div>
+          <div class="rw-i" style="--c:#2b4a8a"><span>⌖</span><b>Crew phones</b><small>Live GPS and "job done" from the responder screen</small></div>
+        </div>
+        <div class="rw-hub"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#c8371e" opacity=".12"/><circle cx="60" cy="60" r="42" fill="#c8371e"/><path d="M52 36h16v16h16v16H68v16H52V68H36V52h16z" fill="#fff"/></svg><b>RescueSync</b><small>reads, ranks, routes, checks</small></div>
+        <div class="rw-col">
+          <h3>Goes out</h3>
+          <div class="rw-i" style="--c:#b8660f"><span>🚒</span><b>Dispatch to crews</b><small>Turn-by-turn route on real roads, rerouted round closures</small></div>
+          <div class="rw-i" style="--c:#1f7a8c"><span>✚</span><b>Hospital desk</b><small>Free beds and patient handover, confirmed by the hospital</small></div>
+          <div class="rw-i" style="--c:#6b3fa0"><span>📣</span><b>Public alerts</b><small>Each incident as a CAP 1.2 alert, the format of NDMA SACHET and IPAWS</small></div>
+          <div class="rw-i" style="--c:#2f6b4f"><span>🗺</span><b>GIS map data</b><small>GeoJSON for QGIS, ArcGIS or Google Earth</small></div>
+        </div>
+      </div>
+      <div class="rw-stats">
+        <div><b>5</b><span>real cities</span><small>Pune · Mumbai · Delhi · Kathmandu · Istanbul</small></div>
+        <div><b>3</b><span>countries</span><small>India · Nepal · Türkiye</small></div>
+        <div><b>3</b><span>languages</span><small>English · हिन्दी · मराठी</small></div>
+        <div><b>4</b><span>roles</span><small>coordinator · crew · hospital · viewer</small></div>
+        <div><b>1</b><span>container</span><small>runs on any cloud or a laptop</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
     <div class="wrap">
       <h2 class="sec">Right now in the simulation</h2>
       <div class="live-cards" id="liveCards"></div>
@@ -238,6 +290,8 @@
       <h1 id="finding" class="finding">Loading situation…</h1>
       <div class="stats" id="stats"></div>
     </div>
+    <div class="qstrip" id="qstrip"></div>
+    <div class="watch" id="watch" hidden></div>
     <div class="board">
       <figure class="mapbox livemap" id="mapbox">
         <div class="maptools">
@@ -252,7 +306,7 @@
         <div class="maplegend" aria-hidden="true">
           <span><i class="lp hi"></i>Critical</span><span><i class="lp mid"></i>Serious</span><span><i class="lp lo"></i>Lower</span>
           <span><b class="lt f">F</b>Fire</span><span><b class="lt r">R</b>Rescue</span><span><b class="lt m">+</b>Medical</span><span><b class="lt b">B</b>Boat</span>
-          <span><i class="lroute"></i>Route</span><span><i class="ltrail"></i>GPS trail</span><span><i class="lclosed"></i>Road closed</span><span class="lscale">One block ≈ 1 km</span>
+          <span><i class="lroute"></i>Route</span><span><i class="ltrail"></i>GPS trail</span><span><i class="lclosed"></i>Road closed</span><span class="lscale" id="lscale">One block ≈ 1 km</span>
         </div>
         <div id="detail" class="detail"></div>
       </figure>
@@ -285,7 +339,7 @@
 <!-- ================= MESSAGES ================= -->
 <section data-view="messages" id="view-messages" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English or Hinglish, typos and all. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
+    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English, Hinglish, Hindi or Marathi (in Devanagari too), typos and all. Replies go back in the same language. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
     <div class="msgs">
       <aside class="threads" aria-label="Conversations"><ol id="threads"></ol></aside>
       <section class="conv" id="conv" aria-live="polite"></section>
@@ -412,14 +466,43 @@
   </div>
 </section>
 
+<!-- ================= WORLD ================= -->
+<section data-view="world" id="view-world" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>The world right now</h1><p class="sec-lede">Live earthquakes from the USGS, disaster alerts from GDACS (the United Nations and European Commission alert system) and the rain outlook for every RescueSync city. An alert near a city is one more way we hear of an emergency, often before the first phone call.</p></div></div>
+    <div class="wstatus" id="worldStatus"></div>
+    <div class="wsum" id="worldSum"></div>
+    <div class="wgrid">
+      <figure class="wmapbox">
+        <div class="seg" id="worldFilter" role="group" aria-label="Show">
+          <button type="button" data-f="all" class="on">All</button><button type="button" data-f="quake">Earthquakes</button><button type="button" data-f="flood">Floods</button><button type="button" data-f="storm">Cyclones</button><button type="button" data-f="volcano">Volcanoes</button><button type="button" data-f="wildfire">Wildfires</button>
+        </div>
+        <svg id="worldMap" viewBox="0 22 1000 400" role="img" aria-label="World map of current earthquakes and disaster alerts, with the RescueSync cities"></svg>
+        <div class="wtip" id="worldTip" hidden></div>
+        <figcaption class="wlegend"><span><i style="background:#3f8f5f"></i>Green</span><span><i style="background:#d6a91c"></i>Yellow</span><span><i style="background:#e07a1f"></i>Orange</span><span><i style="background:#c8261e"></i>Red alert</span><span><i class="ring"></i>Circle size: magnitude</span><span><i class="city"></i>RescueSync city</span></figcaption>
+      </figure>
+      <aside class="wside"><h2>Latest alerts</h2><ol class="wlist" id="worldList"></ol></aside>
+    </div>
+    <h2 class="sec2">Weather watch for our cities</h2>
+    <p class="sec-lede">Three-day rain forecast and river flow from Open-Meteo, judged with the India Meteorological Department's words: heavy rain is 64.5 mm or more in a day. A warning is the time to move boats and pumps closer, before anyone calls.</p>
+    <div class="wcities" id="worldCities"></div>
+    <p class="muted">Sources: USGS Earthquake Hazards Program (public domain), GDACS, Open-Meteo (CC BY 4.0), world map from Natural Earth. When a feed can't be reached from this page, example alerts are shown and marked as examples.</p>
+  </div>
+</section>
+
 <!-- ================= SCENARIOS ================= -->
 <section data-view="scenarios" id="view-scenarios" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">Three simulated emergencies, each with a scripted timeline of new reports and changes. Pick one to run it in the command centre.</p></div></div>
+    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">A fire, an earthquake and a flood, each with a scripted timeline of new reports and changes, on the real streets of five cities or in a practice town. Pick one to run it in the command centre.</p></div></div>
+    <div class="ph2"><h2 class="sec2">Real cities, real streets</h2></div>
+    <p class="sec-lede">The same three emergencies on the real road map of five cities in four countries. Teams start from real fire and police stations, ambulances go to real hospitals, and routes follow the real streets, bridges and flyovers.</p>
+    <div class="cities" id="cityCards"></div>
+    <div class="ph2"><h2 class="sec2">Practice town</h2></div>
+    <p class="sec-lede">A simple made-up town, for learning how the screens work.</p>
     <div class="scn" id="scnCards"></div>
     <h2 class="sec2" id="tlTitle">Timeline</h2>
     <ol class="timeline" id="timeline"></ol>
-    <p class="muted">All scenarios, places, teams and numbers are made-up sample data for the demo.</p>
+    <p class="muted">Practice-town scenarios are made up. In the real cities the streets, buildings, hospitals and stations come from OpenStreetMap and Overture Maps; the emergencies, people, teams and bed counts are simulated.</p>
   </div>
 </section>
 
@@ -610,11 +693,21 @@
           <li>Text reader checked on 120 hand-labelled messages</li>
           <li>Race page: people can play against RescueSync, and their games are recorded</li>
         </ul>
+        <h3 class="h3s">Done: connected to the real world</h3>
+        <ul class="ticks">
+          <li>Five real cities in three countries: Pune, Mumbai, Delhi, Kathmandu and Istanbul, on OpenStreetMap / Overture Maps data</li>
+          <li>Live earthquakes (USGS), disaster alerts (UN GDACS) and rain warnings on a World page</li>
+          <li>Every report keeps how we heard of it; an incident closes only when four checks agree</li>
+          <li>Hindi and Marathi: messages read and answered in the sender's language, and the site itself in three languages</li>
+          <li>SMS, WhatsApp and voice-call lines through a phone gateway, with signed requests</li>
+          <li>Hospital desk for free beds and patient handovers</li>
+          <li>Accounts with four roles: coordinator, crew, hospital and viewer</li>
+          <li>International standards: CAP 1.2 alerts in and out, GeoJSON map data; runs in one Docker container</li>
+        </ul>
         <h3 class="h3s">Next</h3>
         <ul class="ticks soon">
-          <li>Real city maps from OpenStreetMap and live traffic</li>
-          <li>WhatsApp and voice calls, in more Indian languages</li>
-          <li>Live hospital bed counts</li>
+          <li>A mock drill with a college safety team, using real phones and a test number</li>
+          <li>More Indian languages, and live traffic on the routes</li>
           <li>A user study with real coordinators using the Race page</li>
         </ul>
       </div>
@@ -684,14 +777,23 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="data.js"></script>
+<script src="lang.js"></script>
 <script src="comms.js"></script>
+<script src="citykit.js"></script>
+<script src="cities/list.js"></script>
 <script src="engine.js"></script>
 <script src="map.js"></script>
+<script src="proof.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="sim3d.js"></script>
 <script src="results.js"></script>
 <script src="app.js"></script>
 <script src="results-ui.js"></script>
 <script src="race.js"></script>
+<script src="cap.js"></script>
+<script src="feeds.js"></script>
+<script src="world-ui.js"></script>
+<script src="i18n.js"></script>
+<script src="login.js"></script>
 </body>
 </html>

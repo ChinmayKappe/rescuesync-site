@@ -27,6 +27,115 @@
   const RX = Object.keys(ST.x).map(Number).sort((a, b) => a - b), RY = Object.keys(ST.y).map(Number).sort((a, b) => a - b);
   const OFF = 0.5, M_PER_UNIT = 5;
   const nets = new Map();
+
+  // ---------- real-city road graph ----------
+  // A real city (public/cities/<key>.js, from OpenStreetMap / Overture Maps) is a graph of a few thousand
+  // junctions. Speeds follow the road class; closures cut every road segment that crosses them. Routes use
+  // Dijkstra with a binary heap; one shortest-path tree per starting junction is cached, so a team's travel
+  // time to every incident comes from a single search.
+  const KIT = D.CITYKIT || (typeof RSCityKit !== 'undefined' ? RSCityKit : (typeof require === 'function' ? require('./citykit.js') : null));
+  const CITY_F = [1.45, 1.3, 1.2, 1.1, 0.95, 0.7];
+  const cities = () => D.CITIES || (typeof self !== 'undefined' && self.RS_CITIES) || {};
+  const cityOf = key => { const sc = SCENARIOS[key || (S && S.key)]; return sc && sc.city ? cities()[sc.city] || null : null; };
+  const graphs = new Map();
+  function cityGraph(pack) {
+    if (graphs.has(pack.key)) return graphs.get(pack.key);
+    const id = new Map(), X = [], Y = [], adj = [], E = [];
+    const node = (x, y) => { const k = (x + 50) * 4000 + (y + 50); let n = id.get(k); if (n == null) { n = X.length; id.set(k, n); X.push(x); Y.push(y); adj.push([]); } return n; };
+    for (const [cl, ni, , p, main] of pack.roads) {
+      if (!main) continue;
+      for (let k = 2; k < p.length; k += 2) {
+        const a = node(p[k - 2], p[k - 1]), b = node(p[k], p[k + 1]);
+        if (a === b) continue;
+        const e = E.length; E.push({ a, b, len: Math.hypot(X[a] - X[b], Y[a] - Y[b]), f: CITY_F[cl] || 1, name: ni >= 0 ? pack.names[ni] : '' });
+        adj[a].push(e); adj[b].push(e);
+      }
+    }
+    const cell = 20, grid = new Map();
+    for (let n = 0; n < X.length; n++) { const g = Math.floor(X[n] / cell) * 1000 + Math.floor(Y[n] / cell); if (!grid.has(g)) grid.set(g, []); grid.get(g).push(n); }
+    const g = { X, Y, adj, E, grid, cell, blocked: new Map(), trees: new Map() };
+    graphs.set(pack.key, g);
+    return g;
+  }
+  // does the segment a-b cross the rectangle r? (Liang-Barsky clipping)
+  function segHits(r, ax, ay, bx, by) {
+    let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;
+    for (const [p, q] of [[-dx, ax - r.x], [dx, r.x + r.w - ax], [-dy, ay - r.y], [dy, r.y + r.h - ay]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const t = q / p;
+      if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  }
+  function cityBlocked(g, closed) {
+    const key = closed.map(c => c.id).join(',');
+    if (g.blocked.has(key)) return g.blocked.get(key);
+    const b = new Uint8Array(g.E.length);
+    if (closed.length) g.E.forEach((e, n) => { if (closed.some(c => segHits(c, g.X[e.a], g.Y[e.a], g.X[e.b], g.Y[e.b]))) b[n] = 1; });
+    const out = { key, b };
+    g.blocked.set(key, out);
+    return out;
+  }
+  function nearestNode(g, p, bl) {
+    const gx = Math.floor(p.x / g.cell), gy = Math.floor(p.y / g.cell);
+    for (let r = 0; r <= 12; r++) {
+      let best = -1, bd = Infinity;
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+        for (const n of g.grid.get((gx + i) * 1000 + gy + j) || []) {
+          if (!g.adj[n].some(e => !bl.b[e])) continue;
+          const d = Math.hypot(g.X[n] - p.x, g.Y[n] - p.y); if (d < bd) { bd = d; best = n; }
+        }
+      }
+      if (best >= 0 && bd <= (r + 1) * g.cell) return best;
+    }
+    return -1;
+  }
+  function cityTree(g, src, bl) {
+    const ck = bl.key + '|' + src;
+    if (g.trees.has(ck)) { const t = g.trees.get(ck); g.trees.delete(ck); g.trees.set(ck, t); return t; }
+    const n = g.X.length, D2 = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
+    const hk = [], hv = [];                     // binary heap of (cost, node)
+    const push = (k, v) => { let i = hk.length; hk.push(k); hv.push(v); while (i > 0) { const pa = (i - 1) >> 1; if (hk[pa] <= k) break; hk[i] = hk[pa]; hv[i] = hv[pa]; i = pa; } hk[i] = k; hv[i] = v; };
+    const pop = () => { const v = hv[0], lk = hk.pop(), lv = hv.pop(); if (hk.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hk.length) break; if (c + 1 < hk.length && hk[c + 1] < hk[c]) c++; if (hk[c] >= lk) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = lk; hv[i] = lv; } return v; };
+    D2[src] = 0; push(0, src);
+    while (hk.length) {
+      const k0 = hk[0], u = pop();
+      if (k0 > D2[u]) continue;
+      for (const e of g.adj[u]) {
+        if (bl.b[e]) continue;
+        const E = g.E[e], v = E.a === u ? E.b : E.a, nd = D2[u] + E.len / E.f;
+        if (nd < D2[v]) { D2[v] = nd; prev[v] = e; push(nd, v); }
+      }
+    }
+    const t = { D: D2, prev };
+    g.trees.set(ck, t);
+    if (g.trees.size > 120) g.trees.delete(g.trees.keys().next().value);
+    return t;
+  }
+  function cityRoute(pack, c, from, to) {
+    if (dist(from, to) < 22) return [{ x: to.x, y: to.y, f: OFF, name: '' }];
+    const g = cityGraph(pack), bl = cityBlocked(g, closedFor(c));
+    const A = nearestNode(g, from, bl), B = nearestNode(g, to, bl);
+    if (A < 0 || B < 0) return [{ x: to.x, y: to.y, f: OFF * 0.6, name: '' }];
+    const t = cityTree(g, A, bl);
+    if (!Number.isFinite(t.D[B])) return [{ x: to.x, y: to.y, f: OFF * 0.6, name: '' }];      // cut off: cross-country, slowly
+    const pts = [];
+    for (let v = B; v !== A;) { const E = g.E[t.prev[v]]; pts.unshift({ x: g.X[v], y: g.Y[v], f: E.f, name: E.name }); v = E.a === v ? E.b : E.a; }
+    return [...(Math.hypot(g.X[A] - from.x, g.Y[A] - from.y) > 1 ? [{ x: g.X[A], y: g.Y[A], f: OFF, name: '' }] : []), ...pts, { x: to.x, y: to.y, f: OFF, name: '' }]
+      .filter((p, n, a) => n === 0 ? dist(p, from) > 0.5 : dist(p, a[n - 1]) > 0.5);
+  }
+  function cityStreetAt(pack, p, maxd = 26) {
+    const g = cityGraph(pack), gx = Math.floor(p.x / g.cell), gy = Math.floor(p.y / g.cell), r = Math.ceil(maxd / g.cell);
+    let best = null;
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const n of g.grid.get((gx + i) * 1000 + gy + j) || []) {
+      const d = Math.hypot(g.X[n] - p.x, g.Y[n] - p.y);
+      if (d > maxd || (best && d >= best.d)) continue;
+      const e = g.adj[n].map(k => g.E[k]).find(e => e.name);
+      if (e) best = { d, name: e.name };
+    }
+    return best ? best.name : '';
+  }
   function closedFor(cls) { return (S.closures || []).filter(c => c.active && !(c.water && cls === 'boat')); }
   function netFor(cls) {
     const closed = closedFor(cls), key = cls + '|' + closed.map(c => c.id).join(',');
@@ -69,6 +178,8 @@
   function route(c, from, to) {
     const ck = c + '|' + nk(from) + '|' + nk(to) + '|' + (S.closures || []).filter(x => x.active).map(x => x.id).join(',');
     if (routeCache.has(ck)) return routeCache.get(ck);
+    const pack = cityOf();
+    if (pack) { const r = cityRoute(pack, c, from, to); routeCache.set(ck, r); if (routeCache.size > 4000) routeCache = new Map(); return r; }
     const net = netFor(c), A = attach(net, from), B = attach(net, to);
     let out;
     // two places in the same site or the same city block are reached directly, on foot or by the driveway
@@ -112,6 +223,8 @@
   const travel = (kind, from, path) => { let m = 0, at = from; for (const p of path) { m += dist(at, p) / (KINDS[kind].speed * p.f); at = p; } return m; };
   const mainRoad = path => { const len = {}; let at = null; for (const p of path) { if (at && p.name) len[p.name] = (len[p.name] || 0) + dist(at, p); at = p; } return Object.entries(len).sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
   function streetAt(p) {
+    const pack = cityOf();
+    if (pack) return cityStreetAt(pack, p);
     let best = null;
     for (const x of RX) { const d = Math.abs(p.x - x); if (!best || d < best.d) best = { d, name: ST.x[x] }; }
     for (const y of RY) { const d = Math.abs(p.y - y); if (d < best.d) best = { d, name: ST.y[y] }; }
@@ -122,7 +235,7 @@
     const sc = SCENARIOS[S.key];
     const l = (sc.landmarks || []).find(l => inside(l, p, 30)) || (sc.hospitals || []).map(h => ({ x: h.x - 35, y: h.y - 30, w: 70, h: 60, label: h.name })).find(l => inside(l, p, 30));
     if (l) return { label: l.label.replace(/,.*$/, ''), x: p.x, y: p.y, area: { x: p.x - 45, y: p.y - 45, w: 90, h: 90 }, prec: 'gps' };
-    const s2 = streetAt(p) || (ST.x[RX.reduce((a, b) => Math.abs(b - p.x) < Math.abs(a - p.x) ? b : a)]);
+    const s2 = streetAt(p) || (cityOf() ? cityStreetAt(cityOf(), p, 90) : ST.x[RX.reduce((a, b) => Math.abs(b - p.x) < Math.abs(a - p.x) ? b : a)]);
     return { label: s2 ? 'near ' + s2 : 'shared location', x: p.x, y: p.y, area: { x: p.x - 45, y: p.y - 45, w: 90, h: 90 }, prec: 'gps' };
   }
 
@@ -143,9 +256,9 @@
     S = {
       v: VERSION, key, t: 0, ...keep, rev: (S?.rev || 0) + 1,
       nextId: sc.incidents.length + 1,
-      incidents: sc.incidents.map(i => ({ ...i, reported: 0, firstHelp: null, status: 'open', sources: 1, hist: [], sms: 0 })),
+      incidents: sc.incidents.map(i => ({ ...i, reported: 0, firstHelp: null, status: 'open', hist: [], sms: 0, heard: i.heard ? i.heard.slice() : [i.src], sources: i.heard ? i.heard.length : 1, proof: newProof() })),
       teams: sc.teams.map(t => ({ ...t, status: 'idle', target: null, path: [], trail: [[t.x, t.y]], gps: { spd: 0, hdg: 0, at: 0, src: 'sim' }, km: 0 })),
-      hospitals: sc.hospitals.map(h => ({ ...h })),
+      hospitals: sc.hospitals.map((h, n) => ({ ...h, id: h.id || 'H' + (n + 1) })),
       closures: (sc.closures || []).map(c => ({ ...c, active: true })),
       stats: { rescued: 0, treated: 0, responses: [] },
       log: [], fired: [], radio: [], threads: [], smsFired: [], nextThread: 1,
@@ -354,10 +467,11 @@
       if (r.src === 'SMS') twin.sms = (twin.sms || 0) + 1;
       if (r.trend > 0) twin.trend = 1;
       twin.sources++;
+      if (!twin.heard.includes(r.src)) twin.heard.push(r.src);
       log(`New report "${r.title}" (${r.src}) merged into ${twin.id}. ${twin.sources} sources now.`, true);
       return { id: twin.id, merged: true };
     }
-    const i = { ...r, id: 'I' + S.nextId++, reported: S.t, firstHelp: null, status: 'open', sources: 1, hist: [], sms: r.src === 'SMS' ? 1 : 0 };
+    const i = { ...r, id: 'I' + S.nextId++, reported: S.t, firstHelp: null, status: 'open', sources: 1, hist: [], sms: r.src === 'SMS' ? 1 : 0, heard: [r.src], proof: newProof() };
     S.incidents.push(i);
     log(`New incident ${i.id}: ${i.title} (${r.src}).`, true);
     return { id: i.id, merged: false };
@@ -373,7 +487,17 @@
       const was = t.target;
       t.status = 'idle'; t.target = null; t.path = [];
       log(`${t.name} reports available${was ? `, left ${was}` : ''}.`);
-    } else fail('Status must be onsite or idle');
+    } else if (status === 'done') {
+      // the crew taps "Job done": the danger is over and everyone is out; patients still need an ambulance
+      const i = t.target ? inc(t.target) : fail('Team has no assignment');
+      if (t.status !== 'onsite') arrive(t, i, ' (reported by team)');
+      i.hazard = 0; i.trend = 0; i.people = 0;
+      if (i.injured > 0 && !S.teams.some(x => x.target === i.id && x.kind === 'medical')) log(`${t.name} reports ${i.id} done, ${Math.round(i.injured)} injured still need an ambulance.`, true);
+      proofOf(i).crew = [t.name];
+      resolveIfDone(i);
+      if (i.status === 'resolved') proofOf(i).done.what += ' (tapped Job done on the phone)';
+      else { t.status = 'idle'; t.target = null; t.path = []; }
+    } else fail('Status must be onsite, done or idle');
     S.rev++;
   }
   // A field team corrects the numbers at its incident
@@ -402,16 +526,50 @@
   function arrive(t, i, note = '') {
     t.x = i.x; t.y = i.y; t.status = 'onsite'; t.path = [];
     if (i.firstHelp == null) { i.firstHelp = S.t; S.stats.responses.push(S.t - i.reported); }
+    if (!i.proof.arrived) i.proof.arrived = { t: S.t, team: t.name, how: note ? 'team tapped Arrived' : 'GPS shows the team on site' };
     log(`${t.name} arrived at ${i.id}${note}.`);
     say(t, C.radio.arrive(t, i, t.id + i.id));
     notify(i, th => C.reply.arrived(th, t.name, th.id + t.id), 'a');
   }
+  // ---------- proof that an emergency is over ----------
+  // An incident is only closed when four separate things agree: the team got there (GPS or the team's own tap),
+  // the team says the job is done, every patient is handed over at a hospital, and the person who reported it
+  // confirms they are safe (a reply to our text, or the control room's call back).
+  function newProof() { return { arrived: null, done: null, patients: 0, hospital: null, handover: null, reporter: null, asked: null }; }
+  const proofOf = i => i.proof || (i.proof = newProof());
+  function checks(i) {
+    const p = proofOf(i);
+    return [
+      { k: 'arrived', ok: !!p.arrived, t: p.arrived?.t, text: p.arrived ? `${p.arrived.team} reached the scene: ${p.arrived.how}` : 'Waiting for a team to reach the scene' },
+      { k: 'done', ok: !!p.done, t: p.done?.t, text: p.done ? `${p.done.team} reported the job done: ${p.done.what}` : 'Waiting for the team to report the job done' },
+      { k: 'hospital', ok: i.status !== 'open' && (!p.patients || !!p.handover), t: p.handover?.t, text: i.status === 'open' && Math.round(i.injured) > 0 ? `${Math.round(i.injured)} injured still to be treated and handed over` : i.status === 'open' && !p.patients ? 'No injured so far' : !p.patients ? 'No patients to hand over' : p.handover ? `${p.handover.hospital} confirmed ${p.patients} patient${p.patients === 1 ? '' : 's'} received` : `Waiting for ${p.hospital || 'the hospital'} to confirm ${p.patients} patient${p.patients === 1 ? '' : 's'}` },
+      { k: 'reporter', ok: !!p.reporter, t: p.reporter?.t, text: p.reporter ? `Reporter confirmed safe: ${p.reporter.how}` : p.asked ? `Asked the reporter to confirm (${p.asked.how})` : 'The reporter will be asked to confirm' },
+    ];
+  }
+  function verify() {
+    for (const i of S.incidents) {
+      if (i.status !== 'resolved' || i.closed != null) continue;
+      const p = proofOf(i), since = S.t - p.done.t;
+      if (p.patients && !p.handover && since >= 1 && !hooks.realHospitals) { p.handover = { t: S.t, hospital: p.hospital || 'Hospital' }; log(`${p.handover.hospital} confirmed receiving ${p.patients} patient${p.patients === 1 ? '' : 's'} from ${i.id}.`); }
+      // the reporter: a text thread gets a question; other reports get a call back from the control room
+      const th = S.threads.find(x => x.incident === i.id);
+      if (!p.asked) {
+        p.asked = { t: S.t, how: th ? 'text sent' : 'call back' };
+        if (th) out(th, C.reply.confirm ? C.reply.confirm(th, th.id) : C.reply.resolved(th, th.id));
+      } else if (!p.reporter && !th && since >= 2) {
+        const src = String(i.src || '');
+        p.reporter = { t: S.t, how: /alarm|sensor|gauge|feed|alert|usgs|gdacs|imd/i.test(src) ? `the ${src.toLowerCase()} has gone quiet` : /team|police|crew/i.test(src) ? `the ${src.toLowerCase()} that reported it confirmed` : 'the control room called the caller back' };
+      }
+      else if (!p.reporter && th && since >= 3 && !hooks.realPublic) { th.msgs.push({ t: S.t, dir: 'in', text: C.reply.safeReply ? C.reply.safeReply(th.id, th.lang) : 'Yes we are safe now, thank you' }); th.last = S.t; p.reporter = { t: S.t, how: 'replied YES to our text' }; }
+      if (checks(i).every(c => c.ok)) { i.closed = S.t; log(`${i.id} closed and verified: team on site, job done, ${p.patients ? 'patients handed over, ' : ''}reporter confirmed safe.`, true); }
+    }
+  }
   function resolveIfDone(i) {
     if (i.status !== 'open' || needs(i).length) return;
     i.status = 'resolved';
+    { const p = proofOf(i), on = S.teams.filter(t => t.target === i.id && t.status === 'onsite'); p.done = { t: S.t, team: (on.length ? on.map(t => t.name) : p.crew || []).join(', ') || 'Field team', what: [HAZARD_KIND[i.type] === 'fire' && i.type !== 'medical' ? 'fire out' : i.type === 'flood' ? 'water danger over' : null, 'everyone out', p.patients ? 'injured treated' : null].filter(Boolean).join(', ') }; }
     for (const t of S.teams) if (t.target === i.id) { t.status = 'idle'; t.target = null; t.path = []; say(t, C.radio.progress(t, i, 'clear', t.id + i.id)); }
-    log(`${i.id} resolved: ${i.title}.`, true);
-    notify(i, th => C.reply.resolved(th, th.id), 'r');
+    log(`${i.id} resolved: ${i.title}. Checking before it is closed.`, true);
   }
   // ---------- road closures ----------
   function setClosure(c, on, note) {
@@ -432,6 +590,27 @@
     }
   }
 
+  // ---------- hospitals: beds and handovers, from the hospital's own screen ----------
+  const hosp = id => S.hospitals.find((h, n) => (h.id || 'H' + (n + 1)) === id) || fail('Unknown hospital');
+  function hospitalBeds(id, beds) {
+    const h = hosp(id), b = Math.round(num(beds, 0, 5000, NaN));
+    if (!Number.isFinite(b)) fail('Beds must be a number from 0 to 5000');
+    const was = Math.round(h.beds); h.beds = b; S.rev++;
+    if (b !== was) log(`${h.name} updated free beds: ${was} → ${b}.`);
+    return { id: h.id, beds: b };
+  }
+  // the hospital confirms it received an incident's patients: the third of the four checks
+  function handover(incId, input = {}) {
+    const i = inc(incId) || fail('Unknown incident'), p = proofOf(i), h = input.hospital ? hosp(input.hospital) : S.hospitals.find(x => x.name === p.hospital);
+    if (!p.patients && !(+input.count > 0)) fail('No patients from this incident to confirm');
+    if (+input.count > 0) p.patients = Math.max(p.patients, Math.round(num(input.count, 1, 500, 1)));
+    p.handover = { t: S.t, hospital: h ? h.name : p.hospital || 'Hospital', by: str(input.by, 40) || 'hospital screen' };
+    log(`${p.handover.hospital} confirmed receiving ${p.patients} patient${p.patients === 1 ? '' : 's'} from ${i.id} (${p.handover.by}).`, true);
+    if (i.status === 'resolved' && i.closed == null && checks(i).every(c => c.ok)) { i.closed = S.t; log(`${i.id} closed and verified.`, true); }
+    S.rev++;
+    return { incident: i.id, hospital: p.handover.hospital, patients: p.patients };
+  }
+
   // ---------- text messages from the public ----------
   const normPhone = v => { const d = String(v ?? '').replace(/[^\d+]/g, '').slice(0, 16); return d.length >= 6 ? d : fail('Phone number is missing or too short'); };
   function out(th, text, by) { th.msgs.push({ t: S.t, dir: 'out', text, ...(by ? { by } : {}) }); th.last = S.t; hooks.onSms?.({ to: th.from, text }, S); }
@@ -444,13 +623,33 @@
     let th = S.threads.find(x => x.from === from);
     if (!th) { th = { id: 'M' + S.nextThread++, from, name: str(input.name, 40) || '', msgs: [], incident: null, pending: null, told: [], last: S.t }; S.threads.unshift(th); }
     else { S.threads.splice(S.threads.indexOf(th), 1); S.threads.unshift(th); }
+    // the channel it came by: SMS, WhatsApp or a voice call (speech turned into text by the phone gateway)
+    th.via = /^whatsapp/i.test(String(input.from)) ? 'WhatsApp' : str(input.via, 20) || th.via || 'SMS';
     th.msgs.push({ t: S.t, dir: 'in', text }); th.last = S.t; S.rev++;
+    if (C.lang) th.lang = C.lang(text);   // reply in the language of the latest message: English, Hindi or Marathi
     if (th.msgs.length > 40) th.msgs.splice(0, th.msgs.length - 40);
     const sc = SCENARIOS[S.key], seed = th.id + th.msgs.length;
     const cur = th.incident && inc(th.incident);
+    // the reporter answers our "are you safe?" question after the team reported the job done
+    if (cur && cur.status === 'resolved' && cur.closed == null) {
+      const p = proofOf(cur);
+      if (C.isSafe ? C.isSafe(text) : C.isThanks(text)) {
+        p.reporter = { t: S.t, how: 'replied to our text' };
+        out(th, C.reply.thanks(th, seed));
+        if (checks(cur).every(c => c.ok)) { cur.closed = S.t; log(`${cur.id} closed and verified: the reporter confirmed by text.`, true); }
+        return { thread: th.id, incident: cur.id, action: 'confirmed' };
+      }
+      if (C.stillNeed && C.stillNeed(text)) {
+        cur.status = 'open'; p.done = null; p.asked = null; cur.trend = 1; cur.people = Math.max(cur.people, 1); cur.hazard = Math.max(cur.hazard, 30);
+        log(`${cur.id} reopened: the reporter says they still need help.`, true);
+        out(th, C.reply.reopened ? C.reply.reopened(th, seed) : C.reply.updated(th, seed));
+        if (S.auto) dispatchAll();
+        return { thread: th.id, incident: cur.id, action: 'reopened' };
+      }
+    }
     if (C.isThanks(text)) { out(th, C.reply.thanks(th, seed)); return { thread: th.id, incident: th.incident, action: 'thanks' }; }
 
-    const p = C.parse(text, sc, ST);
+    const pack = cityOf(), p = C.parse(text, sc, pack && KIT ? KIT.streets(pack) : ST);
     if (input.loc && Number.isFinite(+input.loc.x) && Number.isFinite(+input.loc.y)) p.place = describe({ x: clamp(+input.loc.x, 0, 1000), y: clamp(+input.loc.y, 0, 600) });
 
     // more news about an incident this person already reported
@@ -476,7 +675,7 @@
       return { thread: th.id, incident: null, action: !q.place ? 'ask-location' : 'ask-details' };
     }
     th.pending = null;
-    const r = report({ title: C.title(q), type: q.type, x: q.place.x, y: q.place.y, people: q.people, injured: q.injured, hazard: q.hazard, trend: q.trend, src: 'SMS', area: q.place.area, merge: 'max', hint: th.msgs.filter(m => m.dir === 'in').map(m => m.text).join(' ') });
+    const r = report({ title: C.title(q), type: q.type, x: q.place.x, y: q.place.y, people: q.people, injured: q.injured, hazard: q.hazard, trend: q.trend, src: th.via || 'SMS', area: q.place.area, merge: 'max', hint: th.msgs.filter(m => m.dir === 'in').map(m => m.text).join(' ') });
     th.incident = r.id;
     // if a team is already there or on the way, say so in the same message
     // mention the team that matters most to this person: firefighters for a fire, a boat in a flood
@@ -485,7 +684,7 @@
     const i = inc(r.id), on = S.teams.find(t => t.target === r.id && t.status === 'onsite'), way = S.teams.filter(t => t.target === r.id && t.status === 'enroute').sort((a, b) => fits(b) - fits(a) || eta(a, i) - eta(b, i))[0];
     let coming = '';
     if (on) { th.told.push('a', 'd'); coming = `A crew from ${on.name} is already there.`; }
-    else if (way) { th.told.push('d'); coming = C.reply.onTheWay(way.name, eta(way, i), seed); }
+    else if (way) { th.told.push('d'); coming = C.reply.onTheWay(way.name, eta(way, i), seed, th.lang); }
     out(th, C.reply.logged(th, q, i, r.merged, seed, coming));
     return { thread: th.id, incident: r.id, merged: r.merged, action: 'report' };
   }
@@ -504,7 +703,9 @@
     const t = team(teamId) || fail('Unknown team');
     const lat = +g.lat, lng = +g.lng;
     let x, y;
-    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+    const pack = cityOf(), inCity = pack && KIT && lat >= pack.bbox[1] && lat <= pack.bbox[3] && lng >= pack.bbox[0] && lng <= pack.bbox[2];
+    if (inCity) ({ x, y } = KIT.project(pack, lat, lng));      // a real city: the phone's true position on the map
+    else if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
       if (!t.anchor) t.anchor = { lat, lng, x: t.x, y: t.y };
       x = t.anchor.x + (lng - t.anchor.lng) * 111320 * Math.cos(t.anchor.lat * Math.PI / 180) / M_PER_UNIT;
       y = t.anchor.y - (lat - t.anchor.lat) * 110540 / M_PER_UNIT;
@@ -570,6 +771,7 @@
 
     for (const i of openInc()) {
       const on = S.teams.filter(t => t.target === i.id && t.status === 'onsite');
+      if (on.length) proofOf(i).crew = on.map(t => t.name);
       const hz = HAZARD_KIND[i.type], pk = i.type === 'flood' ? 'boat' : 'rescue';
       const fighting = on.filter(t => t.kind === hz).length, hz0 = i.hazard;
       if (fighting) i.hazard = Math.max(0, i.hazard - fighting * 6);
@@ -587,6 +789,7 @@
         const r = Math.min(i.injured, medics * 0.7), j0 = i.injured; i.injured -= r; S.stats.treated += r;
         const h = S.hospitals.slice().sort((a, b) => dist(a, i) - dist(b, i)).find(h => h.beds > 0);
         if (h) h.beds = Math.max(0, h.beds - r);
+        { const p = proofOf(i); p.patients = Math.round(p.patients + r) || p.patients; if (h) p.hospital = h.name; }
         if (Math.floor(j0 / 2) !== Math.floor(i.injured / 2) && i.injured >= 1) { const f = on.find(t => t.kind === 'medical'); say(f, `${f.name}: ${Math.max(1, Math.round(j0 - i.injured + 1))} patients on their way to ${h ? h.name : 'hospital'}${h ? `, ${Math.round(h.beds)} beds left there` : ''}.`); }
       }
       if (i.hazard < 1) i.trend = 0;
@@ -602,6 +805,7 @@
       resolveIfDone(i);
       i.hist.push(score(i)); if (i.hist.length > 6) i.hist.shift();
     }
+    verify();
     if (S.auto) dispatchAll();
   }
 
@@ -615,14 +819,16 @@
     const resp = S.stats.responses;
     return {
       rev: S.rev, key: S.key, t: S.t, clock: fmtClock(sc.start + S.t), running: S.running, speed: S.speed, auto: S.auto,
-      scenario: { name: sc.name, start: sc.start, river: !!sc.river, landmarks: sc.landmarks }, streets: ST,
+      scenario: { name: sc.name, start: sc.start, river: !!sc.river, landmarks: sc.landmarks, city: sc.city || null, cityName: sc.cityName || null, country: sc.country || null, kind: sc.kind || null }, streets: sc.city ? null : ST,
       incidents: S.incidents.map(i => ({
-        id: i.id, title: i.title, type: i.type, typeLabel: TYPE_LABEL[i.type], x: i.x, y: i.y, status: i.status,
+        id: i.id, title: i.title, type: i.type, typeLabel: TYPE_LABEL[i.type], x: i.x, y: i.y, status: i.status, patients: i.proof ? i.proof.patients : 0,
         people: Math.round(i.people), injured: Math.round(i.injured), hazard: Math.round(i.hazard), trend: i.trend,
         sources: i.sources, sms: i.sms || 0, src: i.src, reportedAt: fmtClock(sc.start + i.reported),
         score: score(i), delta: i.hist.length > 1 ? score(i) - i.hist[0] : 0, forecast: forecast(i),
         needs: needs(i), unmet: unmet(i), factors: factors(i).map(f => ({ label: f.label, pts: Math.round(f.pts) })),
         assigned: assigned(i).map(t => ({ id: t.id, name: t.name, status: t.status, eta: eta(t, i) })),
+        heard: i.heard || [i.src], closed: i.closed != null, closedAt: i.closed != null ? fmtClock(sc.start + i.closed) : null,
+        checks: checks(i).map(c => ({ k: c.k, ok: c.ok, text: c.text, at: c.t != null ? fmtClock(sc.start + c.t) : null })),
       })),
       teams: S.teams.map(t => ({
         id: t.id, name: t.name, kind: t.kind, x: Math.round(t.x), y: Math.round(t.y), status: t.status, target: t.target,
@@ -632,10 +838,13 @@
         gps: { ...t.gps, ago: S.t - t.gps.at }, live: !!t.live, km: +t.km.toFixed(2),
       })),
       closures: S.closures.filter(c => c.active && !c.hidden && !c.site).map(c => ({ id: c.id, label: c.label, x: c.x, y: c.y, w: c.w, h: c.h, water: !!c.water })),
-      threads: S.threads.map(th => ({ id: th.id, from: C.mask(th.from), name: th.name, incident: th.incident, waiting: !!th.pending, last: th.last,
+      threads: S.threads.map(th => ({ id: th.id, from: C.mask(th.from), name: th.name, lang: th.lang || 'en', via: th.via || 'SMS', incident: th.incident, waiting: !!th.pending, last: th.last,
         msgs: th.msgs.slice(-24).map(m => ({ ...m, at: fmtClock(sc.start + m.t) })) })),
       radio: S.radio.slice(0, 40).map(e => ({ ...e, at: fmtClock(sc.start + e.t) })),
-      hospitals: S.hospitals.map(h => ({ name: h.name, x: h.x, y: h.y, beds: Math.round(h.beds) })),
+      hospitals: S.hospitals.map((h, n) => ({ id: h.id || 'H' + (n + 1), name: h.name, x: h.x, y: h.y, beds: Math.round(h.beds),
+        incoming: S.incidents.filter(i => i.proof && i.proof.patients > 0 && i.proof.hospital === h.name && !i.proof.handover).map(i => ({ id: i.id, title: i.title, patients: i.proof.patients, status: i.status })),
+        received: S.incidents.filter(i => i.proof && i.proof.handover && i.proof.handover.hospital === h.name).map(i => ({ id: i.id, title: i.title, patients: i.proof.patients, at: fmtClock(sc.start + i.proof.handover.t), by: i.proof.handover.by || 'automatic (demo)' })) })),
+      realHospitals: !!hooks.realHospitals,
       stats: {
         atRisk: Math.round(openInc().reduce((s, i) => s + i.people, 0)), injured: Math.round(openInc().reduce((s, i) => s + i.injured, 0)),
         rescued: Math.round(S.stats.rescued), treated: Math.round(S.stats.treated),
@@ -649,7 +858,7 @@
 
   return {
     load, restore, step, report, dispatch, dispatchAll, teamStatus, updateIncident, setControl, view,
-    sms, smsReply, teamLocation, setClosure,
+    sms, smsReply, teamLocation, setClosure, hospitalBeds, handover,
     etaOf: (teamId, incId) => eta(team(teamId), inc(incId)),
     route: (teamId, incId) => { const t = team(teamId), i = inc(incId); return route(cls(t), t, i).map(p => ({ x: p.x, y: p.y, name: p.name })); },
     get state() { return S; },

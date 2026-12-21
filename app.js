@@ -22,10 +22,11 @@ const PAGES = [
   { id: 'home', name: 'Home', desc: 'Project overview and live summary', ic: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
   { id: 'command', name: 'Command centre', desc: 'Live map and what to do next', sim: true, ic: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>' },
   { id: 'sim', name: '3D Simulation', desc: 'Fire, earthquake and flood, step by step in 3D', ic: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>' },
+  { id: 'world', name: 'World', desc: 'Live earthquakes, disaster alerts and weather', ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>' },
   { id: 'messages', name: 'Texts', desc: 'Messages from the public, read automatically', sim: true, ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' },
   { id: 'incidents', name: 'Incidents', desc: 'Every emergency, and report a new one', sim: true, ic: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' },
   { id: 'teams', name: 'Teams', desc: 'Rescue teams, ambulances and beds', sim: true, ic: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>' },
-  { id: 'scenarios', name: 'Scenarios', desc: 'Hotel fire, earthquake and flood', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
+  { id: 'scenarios', name: 'Scenarios', desc: 'Fire, earthquake and flood in 5 real cities', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
   { id: 'activity', name: 'Activity', desc: 'Chart and situation log', sim: true, ic: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
   { id: 'how', name: 'How it works', desc: 'Priority score and team matching', ic: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>' },
   { id: 'race', name: 'Race', desc: 'RescueSync against a rival, or against you', ic: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>' },
@@ -37,7 +38,7 @@ const PG = Object.fromEntries(PAGES.map(p => [p.id, p]));
 
 // pages grouped into a few menus, so the header stays one tidy row
 const GROUPS = [
-  { id: 'live', name: 'Live operations', pages: ['command', 'messages', 'incidents', 'teams', 'activity'] },
+  { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
   { id: 'explore', name: 'Explore', pages: ['race', 'sim', 'scenarios', 'how', 'results'] },
   { id: 'project', name: 'Project', pages: ['downloads', 'about'] },
 ];
@@ -55,7 +56,7 @@ $('nav').addEventListener('click', e => {
   closeDD(d); d.querySelector('.dd-panel').hidden = !open; btn.setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('click', e => { if (!e.target.closest('.dd')) closeDD(); });
-$('footLinks').innerHTML = PAGES.map(p => `<a href="#${p.id}">${p.name}</a>`).join('') + '<a href="team.html" id="footTeam">Responder screen</a>';
+$('footLinks').innerHTML = PAGES.map(p => `<a href="#${p.id}">${p.name}</a>`).join('') + '<a href="team.html" id="footTeam">Responder screen</a><a href="hospital.html" id="footHosp">Hospital desk</a>';
 
 function route() {
   const id = location.hash.slice(1);
@@ -67,6 +68,7 @@ function route() {
   $('simbar').hidden = !PG[view].sim;
   closeDrawer();
   if (window.RSRace) view === 'race' ? RSRace.show() : RSRace.hide();
+  if (window.RSWorld) view === 'world' ? RSWorld.show() : RSWorld.hide();
   if (!PG[view].sim) $('toasts').replaceChildren();
   if (V) render();
 }
@@ -119,10 +121,29 @@ function toast(msg, opt = {}) {
   setTimeout(() => d.remove(), opt.alert ? 9000 : 4500);
 }
 
+// ---------- real cities: loaded on demand from cities/<key>.js (OpenStreetMap / Overture Maps) ----------
+const DATA = { STREETS, KINDS, HAZARD_KIND, TYPE_LABEL, SCENARIOS, COMMS: RSComms, CITIES: {} };
+const CITY_ORDER = ['pune', 'mumbai', 'delhi', 'kathmandu', 'istanbul'];
+const CITY_LIST = (self.RS_CITY_LIST || []).slice().sort((a, b) => (CITY_ORDER.indexOf(a.key) + 1 || 99) - (CITY_ORDER.indexOf(b.key) + 1 || 99));
+const cityLoads = {};
+const cityOfKey = key => SCENARIOS[key]?.city || (/^([a-z]+)-(fire|quake|flood)$/.exec(key) || [])[1] || null;
+function loadCity(city) {
+  if (!city || DATA.CITIES[city]) return Promise.resolve();
+  return cityLoads[city] ||= new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = `cities/${city}.js`;
+    s.onload = () => { RSCityKit.register(DATA, self.RS_CITIES[city]); ok(); };
+    s.onerror = () => { delete cityLoads[city]; fail(new Error(`Could not load the map of ${city}`)); };
+    document.head.append(s);
+  });
+}
+const streetsFor = sc => sc?.city && DATA.CITIES[sc.city] ? RSCityKit.streets(DATA.CITIES[sc.city]) : STREETS;
+
 // ---------- data source: server when reachable, in-browser engine otherwise ----------
 const ROUTES = { dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
 async function act(name, body = {}) {
   try {
+    if (name === 'scenario') await loadCity(cityOfKey(body.key));
     if (mode === 'live') {
       const url = typeof ROUTES[name] === 'function' ? ROUTES[name](body) : ROUTES[name];
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Actor': 'coordinator' }, body: JSON.stringify(body) });
@@ -145,17 +166,18 @@ async function act(name, body = {}) {
 }
 
 function goLive() {
-  mode = 'live';
+  mode = 'live'; self.RS_SERVER = true;
   const es = new EventSource('/api/stream');
   es.addEventListener('state', e => { show(JSON.parse(e.data)); setMode('live'); });
   es.onerror = () => setMode('reconnecting');
 }
 function goOffline() {
   mode = 'offline';
-  local = createEngine({ STREETS, KINDS, HAZARD_KIND, TYPE_LABEL, SCENARIOS, COMMS: RSComms });
+  local = createEngine(DATA);
   const hot = window.claude?.hot;
-  const start = d => {
-    if (!local.restore(d?.S)) local.load('hotel');
+  const start = async d => {
+    await loadCity(cityOfKey(d?.S?.key) || 'pune').catch(() => {});
+    if (!local.restore(d?.S)) local.load(DATA.CITIES.pune ? 'pune-fire' : 'hotel');
     hot?.snapshot?.(() => ({ S: local.state, sel }));
     sel = d?.sel ?? null;
     scheduleLocal(); show(local.view()); setMode('offline');
@@ -171,12 +193,13 @@ function setMode(m) {
   $('mode').textContent = txt; $('mode').className = 'mode ' + m;
   $('statusChip').title = { live: 'Live, synced with the server', reconnecting: 'Reconnecting to the server', offline: 'Offline demo, running in this browser' }[m] + '. Open the command centre.';
   const live = m !== 'offline';
-  $('drawerTeam').hidden = !live; $('footTeam').hidden = !live;
+  $('drawerTeam').hidden = !live; $('drawerHosp').hidden = !live; $('footTeam').hidden = !live; $('footHosp').hidden = !live;
   $('drawerTeamNote').hidden = live;
 }
 
 // ---------- state updates, history and alerts ----------
 function show(v) {
+  if (v.scenario?.city && !DATA.CITIES[v.scenario.city]) { loadCity(v.scenario.city).then(() => show(v), e => toast(e.message, { alert: true })); return; }
   const prevKey = V?.key;
   V = v;
   if (sel && !V.incidents.some(i => i.id === sel)) sel = null;
@@ -235,6 +258,8 @@ function renderDetail() {
   $('detail').innerHTML = `<h3>${esc(i.id)} · ${esc(i.title)}</h3>
     <div class="muted">${esc(i.typeLabel)} · reported ${esc(i.reportedAt)} · ${i.sources} source${i.sources > 1 ? 's' : ''}${i.sms ? ` (${i.sms} text${i.sms > 1 ? 's' : ''})` : ''} · ${i.status === 'open' ? 'priority ' + i.score : 'resolved'}</div>
     <div class="chips">${chips || '<span class="chip ok">Nothing more needed</span>'}${i.assigned.map(t => `<span class="chip">${esc(t.name)}, ${t.status === 'onsite' ? 'on site' : 'ETA ' + t.eta + ' min'}</span>`).join('')}</div>
+    <div class="dq"><div><h4>How we heard</h4><div class="hchips">${RSProof.heardChips(i)}</div></div>
+    <div><h4>Is it over?</h4>${RSProof.checklist(i)}</div></div>
     ${i.status === 'open' ? fcast(i) + brk(i.factors) : ''}`;
 }
 // spread forecast: today's priority next to the priority in 10 minutes if no more help arrives
@@ -285,7 +310,7 @@ $('miniThreads').addEventListener('click', e => { const a = e.target.closest('[d
 const AVC = ['#c8371e', '#2f6b4f', '#2b4a8a', '#b8660f', '#6b3fa0', '#1f7a8c'];
 const initials = s => (s || '#').replace(/^(mr|mrs|ms|dr)\.? /i, '').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const readAs = text => {
-  const p = RSComms.parse(text, SCENARIOS[V.key], STREETS), out = [];
+  const p = RSComms.parse(text, SCENARIOS[V.key], streetsFor(SCENARIOS[V.key])), out = [];
   if (p.type) out.push(V.kinds && TYPE_LABEL[p.type]);
   if (p.people && !p.estimated) out.push(`${p.more ? '+' : ''}${p.people} ${p.people === 1 ? 'person' : 'people'}`);
   if (p.injured) out.push(`${p.injured} injured`);
@@ -311,7 +336,7 @@ function renderMessages() {
   $('threads').innerHTML = V.threads.length ? V.threads.map((th, n) => {
     const last = th.msgs.at(-1), unread = th.msgs.filter(m => m.dir === 'in').length > (seenMsgs[th.id] || 0) && th.id !== selThread;
     return `<li><button type="button" data-thread="${esc(th.id)}" aria-current="${th.id === selThread}"><span class="av" style="background:${AVC[parseInt(th.id.slice(1)) % AVC.length]}">${esc(initials(th.name || '#'))}</span>
-      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
+      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.via && th.via !== 'SMS' ? `<span class="tvia${th.via === 'Voice call' ? ' voice' : ''}">${th.via === 'Voice call' ? '☎ Call' : 'WhatsApp'}</span> ` : ''}${th.lang && th.lang !== 'en' ? `<span class="tlang" title="Read and answered in ${th.lang === 'hi' ? 'Hindi' : 'Marathi'}">${th.lang === 'hi' ? 'हिन्दी' : 'मराठी'}</span> ` : ''}${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
   }).join('') : '<li class="empty" style="padding:12px">No texts yet. They arrive as the scenario runs, or send one yourself.</li>';
   const th = V.threads.find(t => t.id === selThread);
   if (th) {
@@ -334,7 +359,8 @@ function renderPhone() {
   $('pfBody').scrollTop = $('pfBody').scrollHeight;
   const EX = { hotel: ['we are 5 people stuck in room 712 hotel meridian, door is hot!!', 'old man fainted in the hotel car park, not responding', 'accident on station road near lake lane, bike and car, 2 injured'],
     quake: ['school ke paas building gir gayi, 3 log fase hai', 'my grandmother is injured, we are outside sunrise apartments', 'crack in the market road bridge, cars stuck'],
-    flood: ['water entering our house near college road, 3 kids and 2 elders', 'bus stuck in the underpass, water rising fast', 'thank you!'] }[V.key] || [];
+    flood: ['water entering our house near college road, 3 kids and 2 elders', 'bus stuck in the underpass, water rising fast', 'thank you!'] }[V.key]
+    || (/^pune/.test(V.key) ? ['लक्ष्मी रोड और बाजीराव रोड के पास आग, 3 लोग अंदर फंसे हैं', 'कर्वे रोडवर अपघात झाला, २ जण जखमी आहेत', 'smoke on shivaji road, my father cant breathe'] : []);
   const ex = EX.join('|');
   if ($('pfEx').dataset.k !== ex) { $('pfEx').dataset.k = ex; $('pfEx').innerHTML = EX.map(t => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join(''); }
   if (!$('pfMapBox').hidden) $('pfMap').innerHTML = RSMap.draw(V, { pick: true, place: pfPlace });
@@ -353,6 +379,27 @@ async function sendMine(text) {
   renderPhone(); setTimeout(() => { hold = null; if (V && view === 'messages') renderMessages(); }, 1450);
 }
 $('pfForm').addEventListener('submit', e => { e.preventDefault(); const v = $('pfText').value; $('pfText').value = ''; sendMine(v); });
+// speak instead of typing: the browser's speech recognition (Chrome, Edge, Safari) in English, Hindi or Marathi,
+// the language of the page picker. The words go through the same reader as a typed text.
+{
+  const SR = self.SpeechRecognition || self.webkitSpeechRecognition;
+  if (SR) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'mic', textContent: '🎤', title: 'Speak your message' });
+    b.setAttribute('aria-label', 'Speak your message');
+    $('pfForm').insertBefore(b, $('pfForm').querySelector('button[type=submit]'));
+    let rec = null;
+    b.onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR();
+      rec.lang = { hi: 'hi-IN', mr: 'mr-IN' }[self.RSI18n ? RSI18n.get() : 'en'] || 'en-IN';
+      rec.interimResults = true;
+      rec.onresult = e => { $('pfText').value = [...e.results].map(r => r[0].transcript).join(' '); };
+      rec.onend = () => { rec = null; b.classList.remove('on'); if ($('pfText').value.trim()) $('pfText').focus(); };
+      rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone permission was refused.' : 'Could not hear that. Try again or type.');
+      b.classList.add('on'); rec.start();
+    };
+  }
+}
 $('pfEx').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (b) sendMine(b.dataset.ex); });
 $('pfLoc').addEventListener('change', e => { $('pfMapBox').hidden = !e.target.checked; if (V) renderPhone(); });
 $('pfMap').addEventListener('click', e => {
@@ -376,6 +423,7 @@ function renderHead() {
   $('clock').textContent = V.clock; $('chipClock').textContent = V.clock;
   $('chipOpen').textContent = `${open.length} open`;
   $('scnName').textContent = `${V.scenario.name} · minute ${V.t}`;
+  $('lscale').textContent = V.scenario.city ? 'Real map: OpenStreetMap, Overture Maps' : 'One block ≈ 1 km';
   $('finding').textContent = !open.length ? 'All incidents resolved. Teams are standing down.'
     : `${open.length} open incident${open.length > 1 ? 's' : ''}, ${crit.length || 'none'} critical. Top priority: ${top.title.charAt(0).toLowerCase() + top.title.slice(1)}.`;
   const s = V.stats;
@@ -401,7 +449,7 @@ function renderIncidents() {
     .filter(i => !q || (i.id + ' ' + i.title + ' ' + i.typeLabel).toLowerCase().includes(q))
     .sort((a, b) => (a.status === 'open') === (b.status === 'open') ? b.score - a.score : a.status === 'open' ? -1 : 1);
   $('incTable').tBodies[0].innerHTML = rows.length ? rows.map(i => {
-    const help = i.status !== 'open' ? 'Resolved' : i.assigned.map(t => esc(t.id)).join(', ') || '<b class="up">None yet</b>';
+    const help = i.status !== 'open' ? (i.closed ? '<b class="vok">✔ Closed, 4 of 4 checks</b>' : `<b class="vwait">Checking, ${RSProof.stage(i)} of 4</b>`) : i.assigned.map(t => esc(t.id)).join(', ') || '<b class="up">None yet</b>';
     return `<tr data-id="${esc(i.id)}">
       <td>${i.status === 'open' ? `<span class="score p-${band(i.score)}">${i.score}</span>${Math.abs(i.delta) >= 3 ? `<span class="delta ${i.delta > 0 ? 'up' : 'down'}">${i.delta > 0 ? '▲' : '▼'}${Math.abs(i.delta)}</span>` : ''}` : '—'}</td>
       <td><b>${esc(i.id)}</b> ${esc(i.title)}<span class="sub">${esc(i.typeLabel)}${i.sources > 1 ? ` · ${i.sources} reports merged` : ''}${i.trend > 0 ? ' · getting worse' : ''}</span></td>
@@ -440,14 +488,30 @@ const SCN_TXT = {
   quake: 'A strong earthquake hits the city centre. An apartment block and a school wall collapse, a gas fire starts in the old market, and an aftershock makes it worse.',
   flood: 'After an upstream dam release, the river floods the east bank. Families are on rooftops, a car is swept off a bridge and a clinic starts taking water. Boats are slow.',
 };
+const KIND_NAME = { fire: 'Market fire', quake: 'Earthquake', flood: 'Flood' };
+const KIND_IC = { fire: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>', quake: '<path d="M3 12h3l2-5 3 10 3-8 2 3h5"/>', flood: '<path d="M3 15c2 0 2-2 4.5-2S10 15 12 15s2.5-2 4.5-2S19 15 21 15M3 19c2 0 2-2 4.5-2S10 19 12 19s2.5-2 4.5-2S19 19 21 19"/><path d="M8 11V7l4-3 4 3v4"/>' };
+function fillScenarioSelect() {
+  $('scenario').innerHTML = CITY_LIST.map(c => `<optgroup label="${esc(c.name)}, ${esc(c.country)}">${Object.keys(KIND_NAME).map(k => `<option value="${c.key}-${k}">${esc(c.name)}: ${KIND_NAME[k].toLowerCase()}</option>`).join('')}</optgroup>`).join('')
+    + '<optgroup label="Practice town"><option value="hotel">Hotel fire, 2:00 AM</option><option value="quake">Earthquake, city centre</option><option value="flood">River flood, east bank</option></optgroup>';
+}
+fillScenarioSelect();
+function renderCities() {
+  const cur = SCENARIOS[V.key]?.city;
+  $('cityCards').innerHTML = CITY_LIST.map(c => `<article class="ccard${cur === c.key ? ' on' : ''}">
+    <img src="cities/${c.key}.jpg" alt="Street map of central ${esc(c.name)}" loading="lazy" width="500" height="300">
+    <div class="cc-b"><h3>${esc(c.name)} <span>${esc(c.country)}</span></h3>
+    <p class="cc-n"><b>${c.roads.toLocaleString()}</b> road stretches · <b>${c.buildings.toLocaleString()}</b> buildings · <b>${c.hospitals}</b> hospitals · <b>${c.fire + c.police}</b> fire and police stations</p>
+    <div class="cc-a">${Object.keys(KIND_NAME).map(k => `<button type="button" class="${V.key === c.key + '-' + k ? 'primary' : ''}" data-run="${c.key}-${k}">${svgI(KIND_IC[k])}${KIND_NAME[k]}</button>`).join('')}</div></div></article>`).join('');
+}
 function renderScenarios() {
-  $('scnCards').innerHTML = Object.entries(SCENARIOS).map(([k, s]) => `<article class="scard${V.key === k ? ' on' : ''}">
+  renderCities();
+  $('scnCards').innerHTML = Object.entries(SCENARIOS).filter(([, s]) => !s.city).map(([k, s]) => `<article class="scard${V.key === k ? ' on' : ''}">
     <svg viewBox="0 0 320 130" aria-hidden="true">${SCN_ART[k]}</svg>
     <div class="sb2"><h3>${esc(s.name)}</h3><p>${SCN_TXT[k]}</p><div class="meta"><span>${s.incidents.length} starting incidents</span><span>${s.events.length} scripted updates</span><span>${s.teams.length} teams</span></div></div>
     <div class="sacts"><button type="button" class="${V.key === k ? '' : 'primary'}" data-run="${k}">${V.key === k ? 'Running now: open the map' : 'Run this scenario'}</button><button type="button" data-watch="${k}">Watch in 3D</button></div></article>`).join('');
   const sc = SCENARIOS[V.key], fmt = t => { const m = sc.start + t; return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   $('tlTitle').textContent = `Timeline: ${sc.name}`;
-  const items = [{ t: 0, txt: `${sc.incidents.length} first reports arrive: ${sc.incidents.map(i => i.title.toLowerCase()).join('; ')}` },
+  const items = [{ t: 0, txt: `${sc.incidents.length} first reports arrive: ${sc.incidents.map(i => i.title[0].toLowerCase() + i.title.slice(1)).join('; ')}` },
     ...sc.events.map(e => ({ t: e.t, txt: e.add ? `New report from ${e.add.src.toLowerCase()}: ${e.add.title}` : e.note }))];
   const nx = items.findIndex(e => e.t > V.t);
   $('timeline').innerHTML = items.map((e, n) => `<li class="${e.t <= V.t ? 'done' : n === nx ? 'next' : ''}"><time>${fmt(e.t)}</time>minute ${e.t} · ${esc(e.txt)}</li>`).join('');
@@ -581,6 +645,12 @@ const FILES = {
     build: () => csv([['Conversation', 'Sender', 'Number', 'Time', 'Direction', 'Message', 'Incident'], ...V.threads.slice().reverse().flatMap(th => th.msgs.map(m => [th.id, th.name, th.from, m.at, m.dir === 'in' ? 'received' : m.by === 'coordinator' ? 'sent by coordinator' : 'sent automatically', m.text, th.incident || '']))]) },
   radio: { name: 'Radio log', ext: 'csv', type: 'text/csv', fi: 'CSV', desc: 'What each crew called in: dispatch, arrival, progress and all clear.',
     build: () => csv([['Time', 'Team', 'Message'], ...V.radio.slice().reverse().map(r => [r.at, r.team, r.text])]) },
+  cap: { name: 'Public alerts (CAP 1.2)', ext: 'xml', type: 'application/atom+xml', fi: 'CAP', desc: 'Every incident as a Common Alerting Protocol alert, the standard used by NDMA SACHET, IPAWS, MeteoAlarm and GDACS, in an Atom feed. Marked as an exercise.',
+    build: () => { const pk = V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city], now = new Date().toISOString();
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><title>RescueSync alerts: ${esc(V.scenario.name)}</title><id>urn:rescuesync:${esc(V.key)}</id><updated>${now}</updated>`
+        + V.incidents.map(i => `<entry><id>urn:rescuesync:${esc(V.key)}:${esc(i.id)}</id><title>${esc(i.title)}</title><updated>${now}</updated><content type="application/cap+xml">${RSCap.toCAP(i, { scenario: V.key, ll: pk ? RSCityKit.unproject(pk, i.x, i.y) : null }).replace(/^<\?xml[^>]*>\s*/, '')}</content></entry>`).join('') + '</feed>'; } },
+  geojson: { name: 'Map data (GeoJSON)', ext: 'geojson', type: 'application/geo+json', fi: 'GIS', desc: 'Incidents, teams and hospitals with latitude and longitude, for QGIS, ArcGIS, Google Earth or any web map. Real cities only.',
+    build: () => { const pk = V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city]; if (!pk) return JSON.stringify({ error: 'The practice town has no real coordinates. Run a city scenario first.' }); return JSON.stringify(RSCap.geojson(V, (x, y) => RSCityKit.unproject(pk, x, y)), null, 1); } },
   snapshot: { name: 'Full snapshot', ext: 'json', type: 'application/json', fi: 'JSON', desc: 'The complete current state as data, including every score factor and recommendation.',
     build: () => JSON.stringify({ exportedAt: new Date().toString(), ...V }, null, 2) },
 };
@@ -635,9 +705,41 @@ $('installBtn').addEventListener('click', async () => { if (!installEvt) return;
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- render ----------
+// alerts from the live feeds that matter to the city being run: a heads-up to prepare, before the calls come
+let watchKey = '';
+function renderWatch() {
+  const w = V.scenario.city && window.RSWorld ? RSWorld.watch(V.scenario.city) : null;
+  const key = JSON.stringify(w);
+  if (key === watchKey) return; watchKey = key;
+  $('watch').hidden = !w || !w.length;
+  if (!w || !w.length) return;
+  $('watch').innerHTML = `<span class="wh">${svgI('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>')}Watch</span><ul>${w.map(x => `<li style="--c:${{ red: '#c8261e', orange: '#e07a1f', yellow: '#b8860b' }[x.level] || '#3f8f5f'}">${esc(x.text)}${x.alert && x.alert.km < 150 ? ` <button type="button" data-addalert="${esc(x.alert.id)}">Add to the live map</button>` : ''}${x.drill && x.drill !== V.key ? ` <button type="button" data-drill="${esc(x.drill)}">Run the drill</button>` : ''}</li>`).join('')}</ul><a href="#world">World view</a>`;
+}
+// an official alert inside the city becomes an incident: crews check the area it names
+$('watch').addEventListener('click', e => {
+  const b = e.target.closest('[data-addalert]'); if (!b) return;
+  const a = RSWorld.alerts().find(x => x.id === b.dataset.addalert), pack = DATA.CITIES[V.scenario.city]; if (!a || !pack) return;
+  const p = RSCityKit.project(pack, a.lat, a.lng), inside = p.x > 20 && p.x < 980 && p.y > 20 && p.y < 580;
+  act('report', { title: a.kind === 'quake' ? `${a.title} felt: check buildings` : `${a.title}: check the area`, type: a.kind === 'quake' ? 'collapse' : a.kind === 'flood' || a.kind === 'cyclone' ? 'flood' : 'fire',
+    x: inside ? Math.round(p.x) : 500, y: inside ? Math.round(p.y) : 300, people: 0, injured: 0, hazard: a.level === 'red' ? 60 : a.level === 'orange' ? 45 : 30, source: `${a.kind === 'quake' ? 'Earthquake' : 'Disaster'} alert (${a.src} feed)` });
+  b.disabled = true; b.textContent = 'Added';
+});
+window.RSApp = {
+  runScenario(key) { sel = null; act('scenario', { key }).then(() => go('command')); },
+  refreshWatch() { watchKey = ''; if (V && view === 'command') renderWatch(); },
+};
+
+// the two questions, answered on the home page with the live simulation's numbers
+function renderQuestions() {
+  if (!$('homeHeard').firstChild) { $('homeHeard').innerHTML = RSProof.homeHeard(); $('homeDone').innerHTML = RSProof.homeDone(); }
+  const reports = V.incidents.reduce((a, i) => a + (i.heard?.length || 1), 0), closed = V.incidents.filter(i => i.closed).length;
+  $('homeHeardLive').innerHTML = `Right now in ${esc(V.scenario.cityName || 'the practice town')}: <b>${reports}</b> reports from <b>${new Set(V.incidents.flatMap(i => (i.heard || [i.src]).map(s => RSProof.channel(s).id))).size}</b> channels, joined into <b>${V.incidents.length}</b> incidents. <a href="#command">See them live</a>`;
+  $('homeDoneLive').innerHTML = `Right now: <b>${closed}</b> of ${V.incidents.length} incidents closed and verified, <b>${V.incidents.filter(i => i.status !== 'open' && !i.closed).length}</b> being checked. <a href="#incidents">See each check</a>`;
+}
 function render() {
   renderHead(); renderHome();
-  if (view === 'command') { drawLive(); renderDetail(); renderRecs(); renderSide(); }
+  if (view === 'command') { drawLive(); renderDetail(); renderRecs(); renderSide(); $('qstrip').innerHTML = RSProof.strip(V); renderWatch(); }
+  if (view === 'home') renderQuestions();
   if (view === 'messages') renderMessages();
   if (view === 'incidents') renderIncidents();
   if (view === 'teams') renderTeams();
@@ -673,6 +775,7 @@ $('speed').addEventListener('change', e => act('control', { speed: +e.target.val
 $('auto').addEventListener('change', e => act('control', { auto: e.target.checked }));
 $('scenario').addEventListener('change', e => { sel = null; act('scenario', { key: e.target.value }); });
 $('reset').addEventListener('click', () => { sel = null; act('scenario', { key: V.key }); });
+$('cityCards').addEventListener('click', e => { const b = e.target.closest('[data-run]'); if (!b) return; if (b.dataset.run !== V.key) { sel = null; act('scenario', { key: b.dataset.run }); } go('command'); });
 $('scnCards').addEventListener('click', e => { const w = e.target.closest('[data-watch]'); if (w) return window.RSSim?.open(w.dataset.watch); const b = e.target.closest('[data-run]'); if (!b) return; if (b.dataset.run !== V.key) { sel = null; act('scenario', { key: b.dataset.run }); } go('command'); });
 $('statusChip').addEventListener('click', () => go('command'));
 $('report').addEventListener('submit', async e => {

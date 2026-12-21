@@ -18,6 +18,7 @@
   const cache = {};
   function base(key, sc, hospitals) {
     if (cache[key]) return cache[key];
+    if (sc.city && self.RS_CITIES && self.RS_CITIES[sc.city]) return (cache[key] = cityBase(sc, hospitals));
     const R = rng(hash(key)), main = sc.landmarks.find(l => l.main), others = sc.landmarks.filter(l => !l.main);
     const site = main && (main.w > 180 || main.h > 180) ? main : null;   // a site big enough to close roads (the hotel complex)
     let h = `<rect x="-200" y="-200" width="1400" height="1000" fill="var(--m-land)"/>`;
@@ -95,6 +96,92 @@
     // north arrow and scale
     h += `<g transform="translate(962 548)"><circle r="20" fill="var(--m-halo)" stroke="var(--m-bld-s)"/><path d="M0 -14 L7 8 L0 3 L-7 8Z" fill="var(--m-ink)"/><text y="-23" font-size="11" font-weight="700" text-anchor="middle" fill="var(--m-ink)">N</text></g>`;
     return (cache[key] = h);
+  }
+
+  // ---------- a real city, drawn from its OpenStreetMap / Overture pack ----------
+  const flatD = (f, close) => { let d = ''; for (let k = 0; k < f.length; k += 2) d += (k ? 'L' : 'M') + f[k] + ' ' + f[k + 1]; return close ? d + 'Z' : d; };
+  const RW = [[9, 7], [7.5, 5.8], [6.5, 5], [5, 3.8], [3.6, 2.6], [2.4, 1.6]];   // casing and fill width per road class
+  function cityBase(sc, hospitals) {
+    const pack = self.RS_CITIES[sc.city], halo = 'paint-order="stroke" stroke="var(--m-halo)" stroke-width="4" stroke-linejoin="round"';
+    let h = '';
+    if (pack.coast && pack.coast.length) h += `<rect x="-200" y="-200" width="1400" height="1000" fill="var(--m-water)"/>` + `<path d="${pack.coast.map(f => flatD(f, 1)).join('')}" fill="var(--m-land)"/>`;
+    else h += `<rect x="-200" y="-200" width="1400" height="1000" fill="var(--m-land)"/>`;
+    h += `<path d="${pack.parks.map(f => flatD(f, 1)).join('')}" fill="var(--m-park)"/>`;
+    h += `<path d="${pack.water.map(w => flatD(w[1], 1)).join('')}" fill="var(--m-water)" stroke="var(--m-water-s)" stroke-width="1"/>`;
+    h += `<path d="${pack.rivers.filter(r => r[2].length > 2).map(r => flatD(r[2])).join('')}" fill="none" stroke="var(--m-water)" stroke-width="${pack.rivers.some(r => r[0] === 'river') ? 9 : 5}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    h += `<path d="${pack.buildings.map(b => flatD(b.length % 2 ? b.slice(0, -1) : b, 1)).join('')}" fill="var(--m-bld)" stroke="var(--m-bld-s)" stroke-width=".6"/>`;
+    // roads: minor first, all casings before fills so junctions join cleanly; bridges get a dark edge
+    const byCls = [[], [], [], [], [], []], bridges = [];
+    const TUN = /tunnel|tünel|underpass|subway|geçidi/i, tunnels = [];
+    for (const r of pack.roads) { if (r[3].length < 4) continue; const d = flatD(r[3]); if (TUN.test(pack.names[r[1]] || '')) { tunnels.push(d); continue; } byCls[r[0]].push(d); if (r[2]) bridges.push([r[0], d]); }
+    const fillOf = c => c <= 1 ? 'var(--m-art)' : 'var(--m-road)', caseOf = c => c <= 1 ? 'var(--m-art-s)' : 'var(--m-case)';
+    for (let c = 5; c >= 0; c--) if (byCls[c].length) h += `<path d="${byCls[c].join('')}" stroke="${caseOf(c)}" stroke-width="${RW[c][0]}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    for (let c = 5; c >= 0; c--) if (byCls[c].length) h += `<path d="${byCls[c].join('')}" stroke="${fillOf(c)}" stroke-width="${RW[c][1]}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (tunnels.length) h += `<path d="${tunnels.join('')}" stroke="var(--m-bridge)" stroke-width="2.4" stroke-dasharray="7 5" fill="none" opacity=".75"/>`;
+    for (const [c, d] of bridges) h += `<path d="${d}" stroke="var(--m-bridge)" stroke-width="${RW[c][0] + 2}" fill="none" stroke-linecap="butt"/><path d="${d}" stroke="${fillOf(c)}" stroke-width="${RW[c][1]}" fill="none"/>`;
+    // police and fire stations from the map
+    for (const p of pack.places) {
+      if (self.RSCityKit && !RSCityKit.isStation(p)) continue;
+      if (p.k === 'fire') h += `<g transform="translate(${p.x} ${p.y})"><title>${esc(p.name)}</title><circle r="7" fill="#c8371e" stroke="#fff" stroke-width="1.5"/><path d="M0 -4c2 2 3 3 3 5a3 3 0 0 1-6 0c0-1 1-2 1-3 1 1 1 1 2 1 0-1-1-2 0-3z" fill="#fff"/></g>`;
+      if (p.k === 'police') h += `<g transform="translate(${p.x} ${p.y})"><title>${esc(p.name)}</title><circle r="6.5" fill="#2b4c8c" stroke="#fff" stroke-width="1.5"/><path d="M0 -4l3.5 1.4v2.2c0 2-1.6 3.4-3.5 4-1.9-.6-3.5-2-3.5-4v-2.2z" fill="#fff"/></g>`;
+    }
+    // hospitals in the scenario
+    for (const p of hospitals) h += `<rect x="${p.x - 11}" y="${p.y - 11}" width="22" height="22" rx="5" fill="#d23b2d" stroke="#fff" stroke-width="2"/><path d="M${p.x - 2.5} ${p.y - 7}h5v4.5h4.5v5h-4.5v4.5h-5v-4.5h-4.5v-5h4.5z" fill="#fff"/>`;
+    // labels: the longest stretch of each main road, along its direction, skipping ones that would overlap
+    const boxes = [], free = b => !boxes.some(o => hit(o, b)) && (boxes.push(b), true);
+    for (const p of hospitals) free({ x: p.x - 70, y: p.y - 30, w: 140, h: 20 });
+    // each named main road is labelled once, along the curve of its longest stretch
+    // each named main road is labelled once, along the curve of its longest joined-up stretch
+    const plen = f => { let L = 0; for (let k = 2; k < f.length; k += 2) L += Math.hypot(f[k] - f[k - 2], f[k + 1] - f[k - 1]); return L; };
+    const byName = new Map();
+    for (const r of pack.roads) { if (r[0] > 3 || r[1] < 0 || r[2] || !pack.names[r[1]] || r[3].length < 4) continue; const nm = pack.names[r[1]]; if (!byName.has(nm)) byName.set(nm, []); byName.get(nm).push(r); }
+    const best = new Map();
+    for (const [nm, list] of byName) {
+      const ends = new Map(), key = (f, k) => f[k] + ',' + f[k + 1], used = new Set();
+      for (const r of list) for (const k of [0, r[3].length - 2]) { const e = key(r[3], k); if (!ends.has(e)) ends.set(e, []); ends.get(e).push(r); }
+      for (const r0 of list) {
+        if (used.has(r0)) continue; used.add(r0);
+        let f = r0[3].slice();
+        for (let side = 0; side < 2; side++) {
+          for (;;) {
+            const e = key(f, f.length - 2), nx = (ends.get(e) || []).find(r => !used.has(r)); if (!nx) break;
+            used.add(nx); const g = nx[3], fwd = key(g, 0) === e;
+            const add = fwd ? g.slice(2) : (() => { const o = []; for (let k = g.length - 4; k >= 0; k -= 2) o.push(g[k], g[k + 1]); return o; })();
+            f = f.concat(add);
+          }
+          const o = []; for (let k = f.length - 2; k >= 0; k -= 2) o.push(f[k], f[k + 1]); f = o;   // turn round and extend the other end
+        }
+        const L = plen(f);
+        if (!best.has(nm) || best.get(nm).L < L) best.set(nm, { L, cls: Math.min(...list.map(r => r[0])), f });
+      }
+    }
+    let lab = '', defs = '', n = 0;
+    for (const [nm, s] of [...best].sort((a, b) => a[1].cls - b[1].cls || b[1].L - a[1].L).slice(0, 90)) {
+      const fs = s.cls <= 1 ? 12.5 : 10.5, tw = nm.length * fs * .56;
+      if (tw + 16 > s.L) continue;
+      // the middle stretch that the text covers: for the overlap test, and to keep the text the right way up
+      const mid = f => { const o = []; let acc = 0; const lo = (s.L - tw) / 2, hi = lo + tw; for (let k = 2; k < f.length; k += 2) { const d = Math.hypot(f[k] - f[k - 2], f[k + 1] - f[k - 1]); if (acc + d >= lo && acc <= hi) o.push(f[k - 2], f[k - 1], f[k], f[k + 1]); acc += d; } return o; };
+      let f = s.f, pts = mid(f);
+      if (pts[pts.length - 2] < pts[0]) { const g = []; for (let k = f.length - 2; k >= 0; k -= 2) g.push(f[k], f[k + 1]); f = g; pts = mid(f); }
+      // skip roads too twisty under the text to read
+      if (pts.length >= 4 && Math.hypot(pts[pts.length - 2] - pts[0], pts[pts.length - 1] - pts[1]) < tw * .8) continue;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let k = 0; k < pts.length; k += 2) { x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]); y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]); }
+      if (x0 < 8 || x1 > 992 || y0 < 8 || y1 > 560) continue;
+      if (!free({ x: x0 - 5, y: y0 - 5, w: x1 - x0 + 10, h: y1 - y0 + 10 })) continue;
+      const id = `rl-${pack.key}-${n++}`;
+      defs += `<path id="${id}" d="${flatD(f)}"/>`;
+      lab += `<text font-size="${fs}" font-weight="${s.cls <= 1 ? 600 : 500}" fill="var(--m-label)" dy="3.3" ${halo}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(nm)}</textPath></text>`;
+    }
+    h += `<defs>${defs}</defs>`;
+    for (const w of pack.water) if (w[0]) { const f = w[1]; let sx = 0, sy = 0; for (let k = 0; k < f.length; k += 2) { sx += f[k]; sy += f[k + 1]; } const n = f.length / 2, b = { x: sx / n - 40, y: sy / n - 8, w: 80, h: 14 }; if (free(b)) lab += `<text x="${sx / n}" y="${sy / n + 4}" font-size="11" font-style="italic" text-anchor="middle" fill="var(--m-water-t)">${esc(w[0])}</text>`; }
+    for (const r of pack.rivers) if (r[1] && r[2].length > 8) { const f = r[2], m = (f.length >> 2) << 1; if (free({ x: f[m] - 30, y: f[m + 1] - 7, w: 60, h: 14 })) lab += `<text x="${f[m]}" y="${f[m + 1] + 4}" font-size="11" font-style="italic" text-anchor="middle" fill="var(--m-water-t)" ${halo}>${esc(r[1])}</text>`; }
+    for (const p of hospitals) lab += `<text x="${p.x}" y="${p.y - 16}" font-size="12" font-weight="700" text-anchor="middle" fill="#b02a1e" ${halo}>${esc(p.name)}</text>`;
+    h += lab;
+    // north arrow, scale bar (100 units = 500 m) and the data credit
+    h += `<g transform="translate(962 540)"><circle r="18" fill="var(--m-halo)" stroke="var(--m-bld-s)"/><path d="M0 -12 L6 7 L0 3 L-6 7Z" fill="var(--m-ink)"/><text y="-21" font-size="10" font-weight="700" text-anchor="middle" fill="var(--m-ink)">N</text></g>`;
+    h += `<g transform="translate(16 574)"><rect x="-6" y="-14" width="114" height="22" rx="4" fill="var(--m-halo)"/><path d="M0 0h100" stroke="var(--m-ink)" stroke-width="3"/><path d="M0 -4v8M100 -4v8M50 -2v4" stroke="var(--m-ink)" stroke-width="1.5"/><text x="50" y="-4" font-size="9" text-anchor="middle" fill="var(--m-ink)">500 m</text></g>`;
+    h += `<text x="994" y="594" font-size="8.5" text-anchor="end" fill="var(--m-label)" ${halo}>${esc(pack.name)} map data © OpenStreetMap contributors, Overture Maps</text>`;
+    return h;
   }
 
   const DEFS = `<defs>

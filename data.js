@@ -94,7 +94,7 @@ const SCENARIOS = {
       { id: 'A3', name: 'Ambulance 3', kind: 'medical', x: 300, y: 590 },
     ],
     incidents: [
-      { id: 'I1', title: 'Apartment block partly collapsed', type: 'collapse', x: 300, y: 300, hazard: 62, people: 14, injured: 5, trend: 0, src: 'Phone call' },
+      { id: 'I1', title: 'Apartment block partly collapsed', type: 'collapse', x: 300, y: 300, hazard: 62, people: 14, injured: 5, trend: 0, src: 'Phone call', heard: ['Earthquake alert (USGS feed)', 'Phone call'] },
       { id: 'I2', title: 'School wall collapsed onto playground', type: 'collapse', x: 690, y: 110, hazard: 40, people: 6, injured: 8, trend: 0, src: 'Teacher' },
       { id: 'I3', title: 'Gas leak fire in old market', type: 'fire', x: 700, y: 500, hazard: 66, people: 3, injured: 2, trend: 1, src: 'Sensor / alarm' },
       { id: 'I4', title: 'Bus overturned at junction', type: 'accident', x: 400, y: 400, hazard: 20, people: 2, injured: 9, trend: 0, src: 'Traffic police' },
@@ -142,7 +142,7 @@ const SCENARIOS = {
       { id: 'A2', name: 'Ambulance 2', kind: 'medical', x: 820, y: 560 },
     ],
     incidents: [
-      { id: 'I1', title: 'Families on rooftops, Riverside colony', type: 'flood', x: 690, y: 470, hazard: 60, people: 18, injured: 2, trend: 1, src: 'Phone call' },
+      { id: 'I1', title: 'Families on rooftops, Riverside colony', type: 'flood', x: 690, y: 470, hazard: 60, people: 18, injured: 2, trend: 1, src: 'Phone call', heard: ['Flood warning (official alert)', 'Phone call'] },
       { id: 'I2', title: 'Car swept off low bridge', type: 'flood', x: 420, y: 330, hazard: 70, people: 3, injured: 1, trend: 1, src: 'Field team' },
       { id: 'I3', title: 'Water entering East Clinic ground floor', type: 'flood', x: 860, y: 500, hazard: 40, people: 8, injured: 4, trend: 1, src: 'Clinic staff' },
       { id: 'I4', title: 'Electric shock near flooded substation', type: 'accident', x: 260, y: 230, hazard: 35, people: 0, injured: 2, trend: 0, src: 'Phone call' },

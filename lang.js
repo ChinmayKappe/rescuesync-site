@@ -1,0 +1,139 @@
+// Hindi and Marathi for RescueSync's message reader and replies.
+// A message in Devanagari is first turned into the Hinglish the reader already understands: emergency words
+// are translated through a small dictionary, numbers become digits, and names are spelled out in Latin letters
+// ("शिवाजी रोड" → "shivaji road"). Place names are then matched loosely, so "लक्ष्मी रोड" finds Laxmi Road.
+// Replies go back in the language the person wrote in.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RSLang = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const DEV = /[\u0900-\u097F]/;
+  // words that only Marathi uses (Hindi is the default for Devanagari)
+  const MARATHI = /(आहे|आहेत|आहोत|आम्ही|नाही|लागली|लागलीय|अडकले|अडकलो|अडकलोय|मदत|पाणी|झाले|झाली|कोसळ|वाचवा|लवकर|आमच्या|आमचे|इथे|तिथे|मध्ये|जवळ|मजल्या|मजला|होय|शाळा|घरात|जखमी|बेशुद्ध|माणसे|मुलं|कृपया लवकर|च्या |ला आग|पूर आला|रोडवर|वाहून|गेली|उलटली|पडली|आहोत|झाला|रस्त्या|मार्गावर|चावला|पाठवा)/;
+  const lang = t => !DEV.test(t) ? 'en' : MARATHI.test(t) ? 'mr' : 'hi';
+
+  // longest phrases first; values are words the English/Hinglish reader knows
+  const LEX = [
+    // fire
+    ['आग लगी', 'aag lagi'], ['आग लागली', 'aag lagi'], ['आग', 'aag'], ['धुआँ', 'smoke'], ['धुआं', 'smoke'], ['धुर', 'smoke'], ['धूर', 'smoke'], ['जल रहा', 'jal raha'], ['जल रही', 'jal rahi'], ['जळत', 'burning'], ['स्फोट', 'blast'], ['धमाका', 'blast'], ['सिलेंडर', 'cylinder'], ['सिलिंडर', 'cylinder'], ['गैस', 'gas leak'], ['गॅस', 'gas leak'],
+    // trapped
+    ['फंसे', 'fase'], ['फँसे', 'fase'], ['फसे', 'fase'], ['फंस', 'fase'], ['फंसा', 'fasa'], ['फंसी', 'fasi'], ['अडकलोय', 'adakle'], ['अडकलो', 'adakle'], ['अडकले', 'adakle'], ['अडकली', 'adakle'], ['अडकला', 'adakle'], ['निकल नहीं', 'cant get out'], ['बाहेर पडू शकत नाही', 'cant get out'], ['छत', 'roof top'], ['गच्ची', 'terrace'], ['टेरेस', 'terrace'], ['बालकनी', 'balcony'], ['बाल्कनी', 'balcony'], ['लिफ्ट', 'lift'],
+    // collapse and earthquake
+    ['गिर गया', 'gir gaya'], ['गिर गई', 'gir gayi'], ['गिर गयी', 'gir gayi'], ['ढह गई', 'collapsed'], ['ढह गया', 'collapsed'], ['कोसळली', 'collapsed'], ['कोसळले', 'collapsed'], ['कोसळला', 'collapsed'], ['मलबे', 'debris'], ['मलबा', 'debris'], ['ढिगाऱ्या', 'debris'], ['ढिगारा', 'debris'], ['भूकंप', 'earthquake'], ['इमारत', 'building'], ['बिल्डिंग', 'building'], ['दीवार', 'wall'], ['भिंत', 'wall'], ['भिंती', 'wall'], ['घर', 'house'], ['दरार', 'crack'], ['तडा', 'crack'], ['तडे', 'crack'],
+    // flood
+    ['बाढ़', 'flood'], ['बाढ', 'flood'], ['पूर', 'flood'], ['पानी', 'paani'], ['पाणी', 'paani'], ['डूब', 'drowning'], ['बुडत', 'drowning'], ['बुडाले', 'drowning'], ['नदी', 'river'], ['नाला', 'nala'], ['नाले', 'nala'], ['नाव', 'boat'], ['बोट', 'boat'], ['बह गई', 'swept'], ['बह गया', 'swept'], ['वाहून', 'swept'],
+    // accident
+    ['दुर्घटना', 'accident'], ['अपघात', 'accident'], ['एक्सीडेंट', 'accident'], ['ऍक्सिडेंट', 'accident'], ['टक्कर', 'crash'], ['धडक', 'crash'], ['पलट गई', 'overturned'], ['पलट गया', 'overturned'], ['उलटली', 'overturned'], ['ट्रक', 'truck'], ['बस', 'bus'], ['गाड़ी', 'car'], ['गाडी', 'car'], ['कार', 'car'], ['रिक्शा', 'rickshaw'], ['रिक्षा', 'rickshaw'], ['बाइक', 'bike'], ['दुचाकी', 'bike'],
+    // medical
+    ['घायल', 'injured'], ['जख्मी', 'injured'], ['जखमी', 'injured'], ['ज़ख़्मी', 'injured'], ['चोट', 'hurt'], ['इजा', 'hurt'], ['खून', 'bleeding'], ['रक्त', 'bleeding'], ['बेहोश', 'unconscious'], ['बेशुद्ध', 'unconscious'], ['सांस', 'breathing'], ['साँस', 'breathing'], ['श्वास', 'breathing'], ['दिल का दौरा', 'heart'], ['हृदयविकार', 'heart'], ['बुखार', 'fever'], ['ताप', 'fever'], ['चक्कर', 'faint'], ['जल गए', 'injured burns'], ['जल गई', 'injured burns'], ['भाजले', 'injured burns'],
+    // people
+    ['लोग', 'people'], ['लोक', 'people'], ['जण', 'people'], ['व्यक्ति', 'people'], ['बच्चे', 'children'], ['बच्चा', 'child'], ['मुले', 'children'], ['मुलं', 'children'], ['लहान मुले', 'children'], ['बुजुर्ग', 'elderly'], ['वृद्ध', 'elderly'], ['म्हातारे', 'elderly'], ['आजी', 'elderly'], ['दादी', 'elderly'], ['महिला', 'women'], ['बायका', 'women'], ['परिवार', 'family'], ['कुटुंब', 'family'], ['मरीज़', 'patients'], ['मरीज', 'patients'], ['रुग्ण', 'patients'], ['विद्यार्थी', 'students'], ['छात्र', 'students'],
+    ['हम', 'we'], ['आम्ही', 'we'], ['हमें', 'us'], ['आम्हाला', 'us'], ['मैं', 'i am'], ['मी', 'i am'], ['मेरी माँ', 'my mother'], ['माझी आई', 'my mother'], ['अंदर', 'inside'], ['आत', 'inside'], ['और', 'and'], ['आणि', 'and'], ['आणखी', 'more'], ['अजून', 'still'], ['अभी भी', 'still'], ['कोई नहीं', 'nobody'], ['कोणी नाही', 'nobody'],
+    // floors
+    ['पहली मंजिल', '1st floor'], ['दूसरी मंजिल', '2nd floor'], ['तीसरी मंजिल', '3rd floor'], ['चौथी मंजिल', '4th floor'], ['पांचवीं मंजिल', '5th floor'], ['पाँचवीं मंजिल', '5th floor'],
+    ['पहिल्या मजल्यावर', '1st floor'], ['दुसऱ्या मजल्यावर', '2nd floor'], ['तिसऱ्या मजल्यावर', '3rd floor'], ['चौथ्या मजल्यावर', '4th floor'], ['पाचव्या मजल्यावर', '5th floor'], ['मंजिल', 'floor'], ['मजल्यावर', 'floor'], ['मजला', 'floor'],
+    // urgency and calm
+    ['बचाओ', 'bachao'], ['वाचवा', 'bachao'], ['मदद', 'help'], ['मदत', 'help'], ['जल्दी', 'jaldi'], ['लवकर', 'jaldi'], ['बढ़ रहा', 'badh raha'], ['बढ़ रही', 'badh rahi'], ['वाढत', 'rising'], ['तेज़', 'tez'], ['तेज', 'tez'], ['कृपया', 'please'], ['प्लीज', 'please'], ['तुरंत', 'urgent'], ['ताबडतोब', 'urgent'],
+    ['काबू में', 'under control'], ['नियंत्रणात', 'under control'], ['बुझ गई', 'bujh gayi'], ['विझली', 'bujh gayi'], ['सुरक्षित', 'safe now'], ['पाणी ओसरत', 'receding'], ['पानी उतर', 'receding'],
+    // places
+    ['रोड', 'road'], ['रस्ता', 'road'], ['रस्त्यावर', 'road'], ['सड़क', 'road'], ['मार्ग', 'marg'], ['पथ', 'path'], ['पेठ', 'peth'], ['चौक', 'chowk'], ['गली', 'galli'], ['गल्ली', 'galli'], ['स्ट्रीट', 'street'], ['नगर', 'nagar'], ['स्टेशन', 'station'], ['अस्पताल', 'hospital'], ['हॉस्पिटल', 'hospital'], ['रुग्णालय', 'hospital'], ['दवाखाना', 'hospital'], ['स्कूल', 'school'], ['शाळा', 'school'], ['विद्यालय', 'school'], ['कॉलेज', 'college'], ['मंदिर', 'mandir'], ['बाजार', 'market'], ['मार्केट', 'market'], ['पुल', 'bridge'], ['पूल', 'bridge'], ['ब्रिज', 'bridge'], ['के पास', 'near'], ['जवळ', 'near'], ['पास', 'near'], ['पर', 'at'], ['वर', 'at'], ['में', 'in'], ['मध्ये', 'in'],
+    // yes, no, thanks
+    ['धन्यवाद', 'thanks'], ['शुक्रिया', 'thanks'], ['हाँ', 'yes'], ['हां', 'yes'], ['होय', 'yes'], ['नहीं', 'no'], ['नाही', 'no'],
+    // numbers
+    ['एक', 'one'], ['दो', 'two'], ['दोन', 'two'], ['तीन', 'three'], ['चार', 'four'], ['पांच', 'five'], ['पाँच', 'five'], ['पाच', 'five'], ['छह', 'six'], ['सहा', 'six'], ['सात', 'seven'], ['आठ', 'eight'], ['नौ', 'nine'], ['नऊ', 'nine'], ['दस', 'ten'], ['दहा', 'ten'], ['बारह', 'twelve'], ['बारा', 'twelve'], ['पंद्रह', 'fifteen'], ['पंधरा', 'fifteen'], ['बीस', 'twenty'], ['वीस', 'twenty'],
+  ].sort((a, b) => b[0].length - a[0].length);
+
+  // Devanagari to Latin letters for names, with the final silent "a" dropped (शिवाजी → shivaji, पेठ → peth)
+  const V = { 'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ॲ': 'e' };
+  const M = { 'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e' };
+  const C = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'ळ': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'क़': 'q', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f' };
+  function roman(w) {
+    let out = '';
+    const ch = [...w.normalize('NFC')];
+    for (let k = 0; k < ch.length; k++) {
+      const c = ch[k], nx = ch[k + 1];
+      if (V[c]) out += V[c];
+      else if (C[c] != null || (c + (nx === '़' ? nx : '')) in C) {
+        const key = nx === '़' && C[c + nx] ? c + nx : c; if (key.length > 1) k++;
+        out += C[key];
+        const after = ch[k + 1];
+        if (after === '्') { k++; continue; }            // half letter: no vowel
+        if (M[after]) { out += M[after]; k++; continue; }
+        const last = k + 1 >= ch.length || /[\s,.!?]/.test(after);
+        if (!last) out += 'a';                           // the inherent vowel, except at the end of a word
+      } else if (c === 'ं' || c === 'ँ') out += 'n';
+      else if (c === 'ः') out += 'h';
+      else if (/[०-९]/.test(c)) out += String(c.charCodeAt(0) - 0x966);
+      else if (c === '्' || c === '़') continue;
+      else out += c;
+    }
+    return out;
+  }
+  // whole words only, so "मी" (Marathi "I") is not found inside "लक्ष्मी"; a word may carry a case ending
+  // ("इमारतीत" in the building, "आगीमुळे" because of the fire)
+  const PHRASES = LEX.filter(([a]) => a.includes(' ')), WORDS = new Map(LEX.filter(([a]) => !a.includes(' ')));
+  const ENDINGS = ['ेमध्ये', 'ेच्या', 'ेत', 'ेला', 'ेवर', 'ीमुळे', 'ामुळे', 'मुळे', 'मध्ये', 'च्या', 'ाच्या', 'ीच्या', 'ाला', 'ीला', 'ला', 'ात', 'ीत', 'त', 'ाने', 'ने', 'ची', 'चे', 'चा', 'ों', 'ें', 'ी', 'े', 'ा', 'ां', 'वर', 'ावर', 'ीवर', 'ून', 'ुन', 'ही', 'च'];
+  function word(w) {
+    if (WORDS.has(w)) return WORDS.get(w);
+    for (const e of ENDINGS) if (w.endsWith(e) && WORDS.has(w.slice(0, -e.length)) && w.length - e.length >= 2) return WORDS.get(w.slice(0, -e.length));
+    return null;
+  }
+  function normalize(text) {
+    let t = String(text || '');
+    if (!DEV.test(t)) return t;
+    t = t.replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966)).replace(/।/g, '. ').normalize('NFC');
+    for (const [a, b] of PHRASES) t = t.split(a).join(' ' + b + ' ');
+    return t.replace(/[\u0900-\u097F]+/g, w => { const x = word(w); return x != null ? ' ' + x + ' ' : roman(w); }).replace(/\s+/g, ' ').trim();
+  }
+  // a loose spelling key for matching names typed in another script: consonants only, common swaps merged
+  const skel = s => String(s).toLowerCase().replace(/gy/g, 'j').replace(/ck|c(?!h)/g, 'k').replace(/x/g, 'ksh').replace(/ph/g, 'f').replace(/[aeiouvwyh.\-']/g, '').replace(/(.)\1+/g, '$1').replace(/q/g, 'k').replace(/z/g, 'j');
+
+  // ---------- replies ----------
+  const TYPE = {
+    hi: { fire: 'आग', trapped: 'लोग फंसे हैं', collapse: 'इमारत गिरी', flood: 'बाढ़', accident: 'सड़क दुर्घटना', medical: 'चिकित्सा आपातकाल' },
+    mr: { fire: 'आग', trapped: 'लोक अडकले आहेत', collapse: 'इमारत कोसळली', flood: 'पूर', accident: 'रस्ते अपघात', medical: 'वैद्यकीय आणीबाणी' },
+  };
+  const TIP = {
+    hi: { fire: 'रास्ता साफ़ हो तो बाहर निकलें, लिफ्ट का इस्तेमाल न करें। धुएँ में नीचे झुककर रहें।', trapped: 'दरवाज़ा बंद रखें और नीचे गीला कपड़ा लगाएँ। खिड़की या बालकनी के पास रहें और कुछ चमकीला हिलाएँ।', collapse: 'टूटी इमारत में न जाएँ और दरार वाली दीवारों से दूर रहें। मलबे में फंसे लोगों से बात करते रहें, पर मलबा खुद न हटाएँ।', flood: 'सबसे ऊँची मंज़िल या छत पर जाएँ। बहते पानी में चलने या गाड़ी चलाने की कोशिश न करें।', accident: 'गर्दन या पीठ में चोट वाले व्यक्ति को न हिलाएँ। खून बह रहा हो तो साफ़ कपड़े से दबाकर रखें।', medical: 'उनके साथ रहें और उन्हें शांत रखें। साँस लेने में तकलीफ़ हो तो बैठाकर रखें।' },
+    mr: { fire: 'मार्ग मोकळा असल्यास बाहेर पडा, लिफ्ट वापरू नका. धुरात खाली वाकून राहा.', trapped: 'दार बंद ठेवा आणि खाली ओले कापड लावा. खिडकी किंवा बाल्कनीजवळ राहा आणि काहीतरी चमकदार हलवा.', collapse: 'खराब झालेल्या इमारतीत जाऊ नका आणि तडे गेलेल्या भिंतींपासून दूर राहा. ढिगाऱ्याखाली अडकलेल्यांशी बोलत राहा, पण ढिगारा स्वतः हलवू नका.', flood: 'सर्वात वरच्या मजल्यावर किंवा गच्चीवर जा. वाहत्या पाण्यातून चालू नका किंवा गाडी चालवू नका.', accident: 'मान किंवा पाठीला इजा झालेल्या व्यक्तीला हलवू नका. रक्त येत असल्यास स्वच्छ कापडाने दाबून धरा.', medical: 'त्यांच्यासोबत राहा आणि त्यांना शांत ठेवा. श्वास घ्यायला त्रास होत असल्यास बसवून ठेवा.' },
+  };
+  const R = {
+    hi: {
+      head: 'RescueSync नियंत्रण कक्ष: ',
+      askWhere: 'आपका संदेश मिल गया है। आप ठीक-ठीक कहाँ हैं? पास की सड़क, इमारत या कोई पहचान की जगह बताइए।',
+      askWhat: 'आपकी जगह मिल गई है। वहाँ क्या हो रहा है, और आपके साथ कितने लोग हैं?',
+      logged: (what, where) => `हमने दर्ज कर लिया है: ${what}${where ? ', ' + where : ''}। मदद भेजी जा रही है।`,
+      merged: 'हमें इसकी जानकारी है और मदद भेजी जा रही है। आपकी बात जोड़ दी गई है।',
+      askCount: ' आपके साथ कितने लोग हैं?',
+      updated: 'समझ गए, टीम को बता दिया है। सुरक्षित हों तो वहीं रहें।',
+      onTheWay: (team, eta) => `${team} रास्ते में है, लगभग ${eta} मिनट में पहुँचेगी।`,
+      dispatched: (team, eta) => `अपडेट: ${team} आपकी ओर रवाना हो गई है, लगभग ${eta} मिनट में पहुँचेगी।`,
+      arrived: team => `${team} घटनास्थल पर पहुँच गई है। टीम के निर्देशों का पालन करें।`,
+      confirm: 'हमारी टीम के अनुसार आपकी बताई आपात स्थिति अब खत्म हो गई है। क्या आप और आपके साथ के सभी लोग सुरक्षित हैं? "हाँ" लिखें, या बताएँ कि अभी भी क्या चाहिए। – RescueSync',
+      thanks: 'आपका धन्यवाद। सुरक्षित रहें।',
+      reopened: 'क्षमा करें। आपका मामला फिर से खोल दिया गया है और टीम वापस भेजी जा रही है। सुरक्षित हों तो वहीं रहें।',
+      safe: 'हाँ, सब सुरक्षित हैं। धन्यवाद',
+    },
+    mr: {
+      head: 'RescueSync नियंत्रण कक्ष: ',
+      askWhere: 'तुमचा संदेश मिळाला. तुम्ही नेमके कुठे आहात? जवळचा रस्ता, इमारत किंवा ओळखीची खूण सांगा.',
+      askWhat: 'तुमचे ठिकाण मिळाले. तिथे काय घडत आहे, आणि तुमच्यासोबत किती लोक आहेत?',
+      logged: (what, where) => `आम्ही नोंद केली आहे: ${what}${where ? ', ' + where : ''}. मदत पाठवली जात आहे.`,
+      merged: 'याची माहिती आम्हाला आहे आणि मदत पाठवली जात आहे. तुमची माहिती जोडली आहे.',
+      askCount: ' तुमच्यासोबत किती लोक आहेत?',
+      updated: 'समजले, टीमला कळवले आहे. सुरक्षित असाल तर तिथेच थांबा.',
+      onTheWay: (team, eta) => `${team} मार्गावर आहे, सुमारे ${eta} मिनिटांत पोहोचेल.`,
+      dispatched: (team, eta) => `अपडेट: ${team} तुमच्याकडे निघाली आहे, सुमारे ${eta} मिनिटांत पोहोचेल.`,
+      arrived: team => `${team} घटनास्थळी पोहोचली आहे. टीमच्या सूचनांचे पालन करा.`,
+      confirm: 'आमच्या टीमनुसार तुम्ही कळवलेली आणीबाणी आता संपली आहे. तुम्ही आणि तुमच्यासोबतचे सर्वजण सुरक्षित आहात का? "होय" लिहा, किंवा अजून काय हवे ते सांगा. – RescueSync',
+      thanks: 'धन्यवाद. काळजी घ्या.',
+      reopened: 'क्षमस्व. तुमचे प्रकरण पुन्हा उघडले आहे आणि टीम परत पाठवली जात आहे. सुरक्षित असाल तर तिथेच थांबा.',
+      safe: 'होय, आम्ही सगळे सुरक्षित आहोत. धन्यवाद',
+    },
+  };
+  // yes / no in Devanagari (\b does not work around Devanagari letters, so these are plain patterns)
+  const YES = /^\s*(हाँ|हां|हो|होय|जी|ठीक)|सुरक्षित|सब ठीक|सगळे ठीक|धन्यवाद|शुक्रिया/;
+  const NO = /नहीं|नाही|अभी भी|अजून|मदद|मदत|फिर से|पुन्हा/;
+
+  return { DEV, lang, normalize, roman, skel, TYPE, TIP, R, YES, NO };
+});

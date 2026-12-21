@@ -12,12 +12,23 @@ async function post(url, body) {
   } catch (e) { toast(e.message); }
 }
 
+// the street a stretch of route runs along: the real city's road names, or the practice town's grid
+const cityPack = () => V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city];
+function streetOf(ax, ay, bx, by) {
+  const pk = cityPack();
+  if (pk) { const v = RSCityKit.prep(pk).near({ x: (ax + bx) / 2, y: (ay + by) / 2 }, 14, v => v.name); return v ? v.name : ''; }
+  return ax === bx && V.streets.x[ax] != null ? V.streets.x[ax] : ay === by && V.streets.y[ay] != null ? V.streets.y[ay] : '';
+}
+function loadCity(city) {
+  return new Promise(ok => { if (!city || (self.RS_CITIES && self.RS_CITIES[city])) return ok(); const s = document.createElement('script'); s.src = `cities/${city}.js`; s.onload = s.onerror = () => ok(); document.head.append(s); });
+}
+
 // turn-by-turn directions from the route: one line per street, with distances (1 map unit is about 5 m)
 function directions(t) {
   const pts = [[t.x, t.y], ...t.path], legs = [];
   for (let k = 1; k < pts.length; k++) {
     const [ax, ay] = pts[k - 1], [bx, by] = pts[k], d = Math.hypot(bx - ax, by - ay) * 5;
-    const name = ax === bx && V.streets.x[ax] != null ? V.streets.x[ax] : ay === by && V.streets.y[ay] != null ? V.streets.y[ay] : '';
+    const name = streetOf(ax, ay, bx, by);
     const last = legs[legs.length - 1];
     if (last && last.name === name) last.d += d; else legs.push({ name, d });
   }
@@ -66,7 +77,8 @@ function render() {
     <div class="mini"><svg viewBox="0 0 1000 600" role="img" aria-label="Your route on the map">${RSMap.draw(V, { focus: t.id, sel: i.id })}</svg></div>
     <div class="big">
       ${t.status === 'enroute' ? '<button type="button" class="primary" data-s="onsite">Arrived on scene</button>' : ''}
-      <button type="button" data-s="idle">Job done, we're available</button>
+      ${t.status === 'onsite' ? '<button type="button" class="primary" data-s="done">Job done: danger over, everyone out</button>' : ''}
+      <button type="button" data-s="idle">We're available (leave this job)</button>
     </div>`;
   $('upd').hidden = false;
   if (shownInc !== i.id) { $('uPeople').value = i.people; $('uInjured').value = i.injured; $('uHazard').value = i.hazard; shownInc = i.id; }
@@ -75,7 +87,7 @@ function render() {
 $('team').addEventListener('change', e => { me = e.target.value; shownInc = null; try { localStorage.setItem('rescuesync-team', me); } catch {} render(); });
 $('job').addEventListener('click', async e => {
   const b = e.target.closest('[data-s]'); if (!b) return;
-  if (await post(`/api/teams/${encodeURIComponent(me)}/status`, { status: b.dataset.s })) toast(b.dataset.s === 'onsite' ? 'Arrival reported.' : 'Reported as available.');
+  if (await post(`/api/teams/${encodeURIComponent(me)}/status`, { status: b.dataset.s })) toast({ onsite: 'Arrival reported.', done: 'Job done reported. The control room will check with the hospital and the reporter.', idle: 'Reported as available.' }[b.dataset.s]);
 });
 $('upd').addEventListener('submit', async e => {
   e.preventDefault();
@@ -87,7 +99,7 @@ if (!location.protocol.startsWith('http')) {
   $('job').innerHTML = '<h2>Needs the server</h2><p class="muted">Start it with <code>npm start</code> and open this page from http://localhost:3000/team.html.</p>';
 } else {
   const es = new EventSource('/api/stream');
-  es.addEventListener('state', e => { V = JSON.parse(e.data); $('mode').textContent = 'Live'; $('mode').className = 'mode live'; render(); });
+  es.addEventListener('state', async e => { const v = JSON.parse(e.data); await loadCity(v.scenario.city); V = v; $('mode').textContent = 'Live'; $('mode').className = 'mode live'; render(); });
   es.onerror = () => { $('mode').textContent = 'Reconnecting…'; $('mode').className = 'mode reconnecting'; };
 }
 }

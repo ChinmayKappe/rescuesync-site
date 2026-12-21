@@ -5,6 +5,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.RSComms = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  const L = typeof RSLang !== 'undefined' ? RSLang : typeof require === 'function' ? require('./lang.js') : null;
   const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const pick = (arr, seed) => arr[hash(seed) % arr.length];
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -56,20 +57,57 @@
       P.push({ label: l.label.replace(/,.*$/, ''), keys: [...new Set([...words, ...extra])], x: l.x + l.w / 2, y: l.y + l.h / 2, area: { x: l.x - 10, y: l.y - 10, w: l.w + 20, h: l.h + 20 }, prec: 'building' });
     }
     for (const h of sc.hospitals || []) P.push({ label: h.name, keys: [h.name.toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter(w => w.length > 3 && !STOP.test(w))[0]].filter(Boolean), x: h.x, y: h.y, area: { x: h.x - 50, y: h.y - 45, w: 100, h: 90 }, prec: 'building' });
-    if (streets) {
+    if (streets && streets.named) {
+      // a real city: every named street, plus hospitals, stations, colleges, temples and other known places
+      const generic = /^(main|old|new|link|service|internal|station|market|ring|cross|first|second|third)$/;
+      const strip = n => n.replace(/\s+(road|rd\.?|marg|path|street|st\.?|lane|sadak|galli|gali|chowk|sokağı|sokak|caddesi|bulvarı|avenue)$/i, '').trim();
+      for (const st of streets.named) {
+        const k = st.name.toLowerCase().replace(/[.]/g, ''), short = strip(k);
+        const keys = [k]; if (short !== k && short.length >= 5 && !generic.test(short)) keys.push(short);
+        // "Lokmanya Tilak Road" is also just "Tilak Road"
+        const ws = k.split(/\s+/); if (ws.length >= 3 && short !== k && ws[ws.length - 2].length >= 4) keys.push(ws.slice(-2).join(' '));
+        // people say "road" for a marg or a path, and the other way round
+        for (const x of [...keys]) { const m = x.match(/^(.*) (road|marg|path)$/); if (m && m[1].length >= 4) for (const w of ['road', 'marg', 'path']) if (w !== m[2]) keys.push(m[1] + ' ' + w); }
+        P.push({ label: st.name, keys, street: true, x: st.x, y: st.y, pts: st.pts, area: { x: st.x - 45, y: st.y - 45, w: 90, h: 90 }, prec: 'street' });
+      }
+      for (const pl of streets.places || []) {
+        const n = pl.name.replace(/\s*\(.*\)|,.*$|\s+[-–|].*$/g, '').trim(), k = n.toLowerCase();
+        if (k.length < 5) continue;
+        const keys = [k];
+        if (pl.cat === 'station') { const w = k.split(/\s+/)[0]; if (w.length > 3) keys.push(w + ' station'); }
+        P.push({ label: n, keys, x: pl.x, y: pl.y, area: { x: pl.x - 40, y: pl.y - 40, w: 80, h: 80 }, prec: 'building' });
+      }
+    } else if (streets) {
       for (const [x, n] of Object.entries(streets.x)) if (+x > 0 && +x < 1000) P.push({ label: n, keys: [n.toLowerCase()], street: true, x: +x, y: 300, area: { x: +x - 25, y: 0, w: 50, h: 600 }, prec: 'street' });
       for (const [y, n] of Object.entries(streets.y)) if (+y > 0 && +y < 600) P.push({ label: n, keys: [n.toLowerCase()], street: true, x: 500, y: +y, area: { x: 0, y: +y - 25, w: 1000, h: 50 }, prec: 'street' });
     }
     return P;
   }
-  function locate(t, sc, streets) {
-    const P = places(sc, streets), test = (p, s) => p.keys.some(k => new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(s));
+  function locate(t, sc, streets, loose) {
+    const P = places(sc, streets);
+    // a message first written in Devanagari is matched loosely, by consonants: "lakshmi rod" finds Laxmi Road
+    const sk = s => ' ' + s.split(/\s+/).map(L.skel).filter(Boolean).join(' ') + ' ', tsk = loose && L ? sk(t) : '';
+    const test = (p, s) => { p.hit = p.keys.filter(k => new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(s) || (loose && L && sk(k).length >= 6 && tsk.includes(sk(k)))).sort((a, b) => b.length - a.length)[0]; return !!p.hit; };
     // a street's own name is not a landmark: "Market Road" is not the old market
     const rest = P.filter(p => p.street).reduce((s, p) => s.split(p.keys[0]).join(' '), t);
     const hits = P.filter(p => test(p, p.street ? t : rest));
     const bld = hits.find(p => !p.street);
-    const st = hits.filter(p => p.street);
+    // one stretch of text can name only one street: "laxmi road" is Laxmi Road, not also Laxmi Path (read as "road")
+    // or Gadge Maharaj Road (read from "maharaj road"); the street whose own name matched the longest text wins
+    const K = p => sk(p.hit).trim();
+    // two map streets read from the same words ("Laxmi Road" and "Laxmi Path") are taken as one street, drawn by both
+    let st = hits.filter(p => p.street).filter((a, _, all) => !all.some(b => b !== a && K(b).length > K(a).length && K(b).includes(K(a))));
+    st = st.filter((a, _, all) => !all.some(b => b !== a && K(b) === K(a) && b.hit === b.keys[0] && a.hit !== a.keys[0]))
+      .map(b => { const same = st.filter(a => a !== b && K(a) === K(b) && a.hit !== a.keys[0]); return same.length && b.pts ? { ...b, pts: [].concat(b.pts, ...same.map(a => a.pts || [])) } : b; });
     if (bld) return bld;
+    if (st.length >= 2 && st[0].pts) {    // two real streets: where they meet or come closest
+      let best = null;
+      for (let a = 0; a < st.length; a++) for (let b = a + 1; b < st.length; b++) {
+        const A = st[a].pts, B = st[b].pts;
+        for (let i = 0; i < A.length; i += 2) for (let j = 0; j < B.length; j += 2) { const d = Math.hypot(A[i] - B[j], A[i + 1] - B[j + 1]); if (!best || d < best.d) best = { d, x: (A[i] + B[j]) / 2, y: (A[i + 1] + B[j + 1]) / 2, a: st[a], b: st[b] }; }
+      }
+      if (best && best.d < 40) return { label: `${best.a.label} and ${best.b.label} junction`, x: best.x, y: best.y, area: { x: best.x - 45, y: best.y - 45, w: 90, h: 90 }, prec: 'junction' };
+    }
     if (st.length >= 2) {    // "corner of Station Road and Temple Road"
       const v = st.find(p => p.area.h === 600), h = st.find(p => p.area.w === 1000);
       if (v && h) return { label: `${v.label} and ${h.label} junction`, x: v.x, y: h.y, area: { x: v.x - 45, y: h.y - 45, w: 90, h: 90 }, prec: 'junction' };
@@ -78,6 +116,8 @@
   }
 
   function parse(text, sc, streets) {
+    const lang = L ? L.lang(String(text || '')) : 'en';
+    if (lang !== 'en') text = L.normalize(text);
     const t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ') + ' ';
     // place names must not decide the type: "car park" is not a car accident, "bus depot" is not a bus crash
     let tt = t;
@@ -129,13 +169,13 @@
     const base = { fire: 60, trapped: 50, collapse: 52, flood: 55, accident: 28, medical: 0 }[type] ?? 40;
     const hazard = type === 'medical' ? 0 : Math.min(95, base + (worse ? 10 : 0) + (/\b(everywhere|whole|huge|massive|big|bahut)\b/.test(t) ? 8 : 0) - (CALM.test(t) ? 25 : 0));
     const floor = t.match(/\b(\d{1,2})(?:st|nd|rd|th)? ?(?:floor|flr|mala|manzil)\b/);
-    const loc = locate(t, sc, streets);
+    const loc = locate(t, sc, streets, lang !== 'en');
     const kids = /\b(kids?|children|child|bacche|bachhe|baby|students?)\b/.test(t), elderly = /\b(old|elderly|grand(?:mother|father)|mother in law|senior|budhe|dadi|nani)\b/.test(t);
     const update = /\b(still|now|again|update|more|another|getting|stopped)\b/.test(t);
     const self = /\b(we|we're|were|us|our|me|i'm|im|i am|my|mine)\b/.test(t) && !/\b(my neighbou?rs?)\b/.test(t);
     const voices = /\b(hear (them|people|voices|someone)|shouting|calling out|under the (rubble|debris))\b/.test(t);
     const breathing = /\b(breath\w*|cough\w*|chest)\b/.test(t);
-    return { self, voices, breathing, type, people, injured, more, estimated, hazard, trend: worse ? 1 : 0, calm: CALM.test(t), floor: floor ? +floor[1] : null, place: loc, kids, elderly, update, words: Object.keys(has).filter(k => has[k]) };
+    return { lang, self, voices, breathing, type, people, injured, more, estimated, hazard, trend: worse ? 1 : 0, calm: CALM.test(t), floor: floor ? +floor[1] : null, place: loc, kids, elderly, update, words: Object.keys(has).filter(k => has[k]) };
   }
 
   const TYPE_TXT = { fire: 'fire', trapped: 'people trapped', collapse: 'building collapse', flood: 'flooding', accident: 'road accident', medical: 'medical emergency' };
@@ -183,10 +223,23 @@
     return pick(TIPS[p.type] || TIPS.medical, seed + 'tip');
   }
 
+  // Hindi and Marathi replies: the same information, in the language the person wrote in
+  const LR = th => th && th.lang && L && L.R[th.lang] ? L.R[th.lang] : null;
+  const LH = th => first(th) ? LR(th).head : '';
+  const local = {
+    askWhere: th => LH(th) + LR(th).askWhere,
+    askWhat: th => LH(th) + LR(th).askWhat,
+    logged: (th, p, merged, coming) => {
+      const R = LR(th), lg = th.lang, where = p.place ? p.place.label : '';
+      const ask = p.estimated && p.self && !p.injured ? R.askCount : '';
+      return `${LH(th)}${merged ? R.merged : R.logged(L.TYPE[lg][p.type] || '', where)}${coming ? ' ' + coming : ''} ${L.TIP[lg][p.type] || L.TIP[lg].medical}${ask}`.replace(/\s+/g, ' ').trim();
+    },
+  };
   const reply = {
-    askWhere: (th, seed) => tidy(`${open(th, seed)}We have your message. Where exactly are you? A street name, building or landmark near you helps us send the right team.`),
-    askWhat: (th, seed) => tidy(`${open(th, seed)}We have your location. What's happening there, and how many people are with you?`),
+    askWhere: (th, seed) => LR(th) ? local.askWhere(th) : tidy(`${open(th, seed)}We have your message. Where exactly are you? A street name, building or landmark near you helps us send the right team.`),
+    askWhat: (th, seed) => LR(th) ? local.askWhat(th) : tidy(`${open(th, seed)}We have your location. What's happening there, and how many people are with you?`),
     logged(th, p, inc, merged, seed, coming) {
+      if (LR(th)) return local.logged(th, p, merged, coming);
       const what = p.type === 'trapped' ? 'people trapped' : TYPE_TXT[p.type];
       const where = p.place && !/^near /.test(p.place.label) && p.place.prec !== 'street' ? ` at ${p.place.label}` : p.place?.prec === 'street' ? ` on ${p.place.label}` : '';
       const head = merged
@@ -199,14 +252,22 @@
       const now = coming ? ' ' + coming : '';
       return tidy(`${open(th, seed)}${head}${now} ${tip(p, seed)}${ask}`);
     },
-    updated: (th, seed) => pick([`Got it${th.name ? ', ' + name1(th.name) : ''}. I've passed that on to the crew. Hang in there.`, 'Thanks, that helps. The crew has the update.', 'Understood, we\'ve updated the crew. Stay where you are if it\'s safe.'], seed),
-    onTheWay: (team, eta, seed) => pick([`${team} is on the way, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming: ${team} is about ${eta} min away.`], seed),
-    dispatched: (th, team, eta, seed) => pick([`Update: ${team} is on the way to you, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming. ${team} is about ${eta} min away.`], seed) + (eta > 6 ? ' Please stay where you are.' : ''),
-    arrived: (th, team, seed) => pick([`${team} has reached the scene. Please follow the crew's instructions.`, `The crew from ${team} is there now. Make yourself seen if you can.`, `${team} has arrived. Shout or wave so they know where you are.`], seed),
+    updated: (th, seed) => LR(th) ? LR(th).updated : pick([`Got it${th.name ? ', ' + name1(th.name) : ''}. I've passed that on to the crew. Hang in there.`, 'Thanks, that helps. The crew has the update.', 'Understood, we\'ve updated the crew. Stay where you are if it\'s safe.'], seed),
+    onTheWay: (team, eta, seed, lang) => L && L.R[lang] ? L.R[lang].onTheWay(team, eta) : pick([`${team} is on the way, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming: ${team} is about ${eta} min away.`], seed),
+    dispatched: (th, team, eta, seed) => LR(th) ? LR(th).dispatched(team, eta) : pick([`Update: ${team} is on the way to you, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming. ${team} is about ${eta} min away.`], seed) + (eta > 6 ? ' Please stay where you are.' : ''),
+    arrived: (th, team, seed) => LR(th) ? LR(th).arrived(team) : pick([`${team} has reached the scene. Please follow the crew's instructions.`, `The crew from ${team} is there now. Make yourself seen if you can.`, `${team} has arrived. Shout or wave so they know where you are.`], seed),
     resolved: (th, seed) => `The emergency you reported is now marked as resolved. If you still need help, reply here or call 112. – RescueSync control room`,
-    thanks: (th, seed) => pick(['You\'re welcome. Stay safe.', 'Glad you\'re safe. Take care.', 'Thank you for letting us know.'], seed),
+    confirm: (th, seed) => LR(th) ? LR(th).confirm : `Our team reports the emergency you told us about is over. Are you and everyone with you safe now? Reply YES, or tell us what you still need. – RescueSync control room`,
+    safeReply: (seed, lang) => L && L.R[lang] ? L.R[lang].safe : pick(['Yes we are all safe now, thank you so much', 'yes. everyone is ok. thanks', 'Yes safe. Thank you for sending help', 'haan sab theek hai, thank you'], seed),
+    reopened: (th, seed) => LR(th) ? LR(th).reopened : `Sorry. We have reopened your case and are sending a team back to you now. Stay where you are if it is safe. – RescueSync control room`,
+    thanks: (th, seed) => LR(th) ? LR(th).thanks : pick(['You\'re welcome. Stay safe.', 'Glad you\'re safe. Take care.', 'Thank you for letting us know.'], seed),
   };
-  const isThanks = t => /\b(thank|thanks|thx|ty|shukriya|dhanyavad)\b/i.test(t) && String(t).length < 60;
+  // answers to "are you safe now?": yes in English, Hindi and Marathi, or a plain thank-you
+  const isSafe = t => (L && L.YES.test(t) && !L.NO.test(t)) || isSafeEn(t);
+  const isSafeEn = t => /^\s*(yes|yeah|yep|y|ok|okay|safe|haan|ha|ho|hoy|हाँ|हां|हो|होय)\b/i.test(t) || /\b(we are|we're|i am|i'm|all|everyone is|sab) (safe|ok|fine|theek)\b/i.test(t) || /सुरक्षित/.test(t) || (/\b(thank|thanks|thx|shukriya|dhanyavad)\b/i.test(t) && !/\b(no|not|still|help|again)\b/i.test(t));
+  const stillNeed = t => (L && L.NO.test(t)) || stillNeedEn(t);
+  const stillNeedEn = t => /\b(no|not yet|still|again|help|nahi|nahin|nako)\b/i.test(t) || /नहीं|नाही|मदत/.test(t);
+  const isThanks = t => (/\b(thank|thanks|thx|ty|shukriya|dhanyavad)\b/i.test(t) || /धन्यवाद|शुक्रिया|आभार/.test(t)) && String(t).length < 60;
 
   // ---------- radio calls from the teams ----------
   const STREET = r => r ? ` via ${r}` : '';
@@ -243,5 +304,5 @@
   // words worth matching against incident titles when a message could fit more than one incident
   const hints = text => (String(text).toLowerCase().match(/\b(kitchen|balcon\w*|lobby|reception|stair\w*|corridor|car ?park|parking|roof\w*|terrace|bridge|clinic|school|playground|wall|market|bus|office|lift|east|west|north|south|underpass|substation|flyover|lane|colony|camp)\b/g) || []).map(w => w.replace(/s$|ies$|ys$/, '').slice(0, 5));
   const mask = p => { const d = String(p).replace(/[^\d+]/g, ''); return d.length > 6 ? d.slice(0, 3) + ' ' + d.slice(3, 8) + ' •••' + d.slice(-2) : p; };
-  return { parse, title, reply, radio, isThanks, mask, hints, TYPE_TXT };
+  return { lang: t => L ? L.lang(String(t || '')) : 'en', parse, title, reply, radio, isThanks, isSafe, stillNeed, mask, hints, TYPE_TXT };
 });

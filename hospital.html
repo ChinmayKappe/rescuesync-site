@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RescueSync hospital desk</title>
+<meta name="claude:search" content="Hospital desk for RescueSync: the hospital keeps its free beds up to date and confirms the patients it received from each emergency, which is one of the four checks before an incident is closed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16141f">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+.phone{max-width:520px;margin:0 auto;padding:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.card h2{font-size:24px}
+.big{display:grid;gap:10px;margin-top:14px}
+.big button{min-height:56px;font-size:18px}
+.report .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+label.pick{display:grid;gap:4px;font-weight:500}
+label.pick select{width:100%}
+.mini{margin-top:12px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.mini svg{display:block;width:100%;height:auto;background:var(--m-land)}
+.dirs{margin:10px 0 0;padding-inline-start:22px;display:grid;gap:4px}
+.dirs li::marker{color:var(--acc);font-weight:700}
+.gpsbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.gpsbox p{margin:0}
+.gps-on{color:#2fae6b;font-weight:700}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="var(--acc)"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      Hospital desk
+    </a>
+    <span id="mode" class="mode">Connecting…</span>
+  </div>
+</header>
+<main class="phone">
+  <label class="pick">Your hospital<select id="hosp"></select></label>
+  <p class="demo-note" id="demoNote" hidden>Demo mode: patients are confirmed automatically one minute after the crew finishes. Start the server with <code>REAL_HOSPITALS=1</code> so only this desk can confirm them.</p>
+  <section class="card">
+    <h2>Free beds</h2>
+    <p class="muted">Ambulances are sent to the nearest hospital that still has free beds, so keep this number right.</p>
+    <div class="beds"><button type="button" id="bMinus" aria-label="One bed less">−</button><output id="bedN" aria-live="polite">–</output><button type="button" id="bPlus" aria-label="One bed more">+</button><button type="button" class="primary" id="bSave" hidden>Save</button></div>
+  </section>
+  <section class="card">
+    <h2>Patients coming to you</h2>
+    <p class="muted">Tap when the patients from an emergency are inside your hospital. This is check 3 of 4 before the emergency is closed.</p>
+    <div id="incoming"><p class="muted">None right now.</p></div>
+  </section>
+  <section class="card">
+    <h2>Received</h2>
+    <div id="received"><p class="muted">Nothing yet.</p></div>
+  </section>
+</main>
+<p id="toast" class="toast" role="status" hidden></p>
+<script src="login.js"></script>
+<script src="hospital.js"></script>
+<script src="i18n.js"></script>
+</body>
+</html>

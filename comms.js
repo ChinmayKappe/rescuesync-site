@@ -18,7 +18,7 @@
     collapse: /\b(collaps\w*|fell|fallen|gir (?:gaya|gayi|gai)|giri|padl[ia]|rubble|debris|crack\w*|daraar|caved|under the (?:rubble|debris)|bhukamp|earthquake|quake)\b/,
     flood: /\b(flood\w*|water|paani|pani|drown\w*|doob\w*|swept|washed|boat|river|naala|nala)\b/,
     accident: /\b(accident|crash\w*|collid\w*|overturn\w*|hit by|bike|truck|bus|car|tempo|rickshaw|skid\w*)\b/,
-    medical: /\b(injur\w*|bleed\w*|blood|khoon|unconscious|behosh|faint\w*|not responding|breath\w*|saans|chest pain|heart|hurt|ghayal|zakhmi|cough\w*|burns?|fracture|broken (?:leg|arm)|fever|bukhar|bite|bitten|asthma|slipped)\b/,
+    medical: /\b(injur\w*|bleed\w*|blood|khoon|unconscious|behosh|faint\w*|not responding|breath\w*|saans|chest pain|heart|hurt|ghayal|zakhmi|cough\w*|burns?|fracture|broken (?:leg|arm)|fever|bukhar|bite|bitten|asthma|slipped|dizzy|chakkar)\b/,
   };
   const URGENT = /\b(spread\w*|rising|getting worse|bigger|fast|everywhere|quick|hurry|jaldi|badh (?:raha|rahi)|tez|asap|please+|pls+|plz|help+|bachao|urgent|emergency)\b|!!/;
   const CALM = /\b(under control|stopped|out now|bujh gay[ai]|receding|going down|safe now)\b/;
@@ -162,7 +162,7 @@
     if (!people && (type === 'trapped' || type === 'flood' || type === 'collapse') && /\b(man|woman|boy|girl|child|baby|brother|sister|lady|person)\b/.test(t) && !/\b(men|women|people|children|kids|family)\b/.test(t)) people = 1;
     if (!people && (type === 'trapped' || type === 'flood' || type === 'collapse') && /\b(neighbou?rs|couple|parents)\b/.test(t)) people = 2;
     if (/\b(my (mom|mother|father|dad|wife|husband|son|daughter|baby|mother in law|grandmother|grandfather))\b/.test(t) && type !== 'medical') people = Math.max(people, 2);
-    if (!injured && (has.medical || /\b(injur\w*|bleed\w*|unconscious|fracture)\b/.test(t)) && !/\b(no ?one|nobody|not|no|koi nahi)\b ((\w+) ){0,2}(is |was |got )?(injur|hurt)/.test(t) && /\b(bleed\w*|blood|unconscious|behosh|faint\w*|not responding|cant breathe|can't breathe|not breathing|saans|chest pain|fracture|broke|hurt|injur\w*|burns|burnt|coughing a lot|asthma|fever|bukhar|bite|bitten|slipped|cant stand)\b/.test(t)) injured = 1;
+    if (!injured && (has.medical || /\b(injur\w*|bleed\w*|unconscious|fracture)\b/.test(t)) && !/\b(no ?one|nobody|not|no|koi nahi)\b ((\w+) ){0,2}(is |was |got )?(injur|hurt)/.test(t) && /\b(bleed\w*|blood|unconscious|behosh|faint\w*|not responding|cant breathe|can't breathe|not breathing|saans|chest pain|fracture|broke|hurt|injur\w*|burns|burnt|coughing a lot|asthma|fever|bukhar|bite|bitten|slipped|cant stand|heart attack|dizzy|chakkar)\b/.test(t)) injured = 1;
     const estimated = !people && (type === 'trapped' || type === 'flood' || type === 'collapse');
     if (estimated) people = 2;
     const worse = URGENT.test(t) && !CALM.test(t);

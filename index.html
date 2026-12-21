@@ -239,7 +239,7 @@
       <div class="rw">
         <div class="rw-col">
           <h3>Comes in</h3>
-          <div class="rw-i" style="--c:#c8371e"><span>☎</span><b>Voice calls</b><small>Caller speaks English, Hindi or Marathi; speech becomes text</small></div>
+          <div class="rw-i" style="--c:#c8371e"><span>☎</span><b>Voice calls</b><small>Caller speaks English, Hindi, Marathi or Gujarati; speech becomes text</small></div>
           <div class="rw-i" style="--c:#2f6b4f"><span>✉</span><b>SMS and WhatsApp</b><small>Through any Twilio-style gateway, replies in the sender's language</small></div>
           <div class="rw-i" style="--c:#6b3fa0"><span>⚠</span><b>Official alerts</b><small>USGS earthquakes, UN GDACS, rain warnings, any CAP 1.2 alert</small></div>
           <div class="rw-i" style="--c:#2b4a8a"><span>⌖</span><b>Crew phones</b><small>Live GPS and "job done" from the responder screen</small></div>
@@ -256,7 +256,7 @@
       <div class="rw-stats">
         <div><b>5</b><span>real cities</span><small>Pune · Mumbai · Delhi · Kathmandu · Istanbul</small></div>
         <div><b>3</b><span>countries</span><small>India · Nepal · Türkiye</small></div>
-        <div><b>3</b><span>languages</span><small>English · हिन्दी · मराठी</small></div>
+        <div><b>4</b><span>languages</span><small>English · हिन्दी · मराठी · ગુજરાતી</small></div>
         <div><b>4</b><span>roles</span><small>coordinator · crew · hospital · viewer</small></div>
         <div><b>1</b><span>container</span><small>runs on any cloud or a laptop</small></div>
       </div>
@@ -339,7 +339,7 @@
 <!-- ================= MESSAGES ================= -->
 <section data-view="messages" id="view-messages" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English, Hinglish, Hindi or Marathi (in Devanagari too), typos and all. Replies go back in the same language. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
+    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English, Hinglish, Hindi, Marathi or Gujarati (in their own scripts too), typos and all. Replies go back in the same language. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
     <div class="msgs">
       <aside class="threads" aria-label="Conversations"><ol id="threads"></ol></aside>
       <section class="conv" id="conv" aria-live="polite"></section>
@@ -669,6 +669,21 @@
         <div class="rnamed" id="rnamed"></div>
       </div>
     </div>
+
+    <div class="rgrid">
+      <div class="rcard">
+        <h2>On real city roads</h2>
+        <p class="rc-sub">The same test on the real roads of five cities, 40 disasters each. Minutes to reach critical emergencies, shorter is better.</p>
+        <div class="smbars"><div class="sm"><span>Pune</span><span class="sm-t"><i class="b" style="width:95%"></i><i class="a" style="width:48%"></i></span><em>6.7 min<small>was 13.3</small></em></div><div class="sm"><span>Mumbai</span><span class="sm-t"><i class="b" style="width:66%"></i><i class="a" style="width:40%"></i></span><em>5.7 min<small>was 9.3</small></em></div><div class="sm"><span>Delhi</span><span class="sm-t"><i class="b" style="width:97%"></i><i class="a" style="width:60%"></i></span><em>8.4 min<small>was 13.6</small></em></div><div class="sm"><span>Kathmandu</span><span class="sm-t"><i class="b" style="width:89%"></i><i class="a" style="width:48%"></i></span><em>6.8 min<small>was 12.5</small></em></div><div class="sm"><span>Istanbul</span><span class="sm-t"><i class="b" style="width:74%"></i><i class="a" style="width:36%"></i></span><em>5.1 min<small>was 10.4</small></em></div></div>
+        <p class="rc-foot"><i class="key b"></i>first come, first served <i class="key a"></i>RescueSync · 45% faster overall, 14% less waiting (200 runs, p &lt; 0.0001)</p>
+      </div>
+      <div class="rcard">
+        <h2>Texts in Indian languages</h2>
+        <p class="rc-sub">30 new messages in Indian scripts on the streets of Pune and Mumbai, checked once after the reader was finished.</p>
+        <div class="smbars"><div class="sm"><span>मराठी Marathi</span><span class="sm-t"><i class="a" style="width:100%;height:24px;top:0"></i></span><em>10 of 10<small>fully right</small></em></div><div class="sm"><span>हिन्दी Hindi</span><span class="sm-t"><i class="a" style="width:80%;height:24px;top:0"></i></span><em>8 of 10<small>fully right</small></em></div><div class="sm"><span>ગુજરાતી Gujarati</span><span class="sm-t"><i class="a" style="width:70%;height:24px;top:0"></i></span><em>7 of 10<small>fully right</small></em></div></div>
+        <p class="rc-foot">Street found in 30 of 30 · type of emergency right in 26 of 30</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -698,7 +713,8 @@
           <li>Five real cities in three countries: Pune, Mumbai, Delhi, Kathmandu and Istanbul, on OpenStreetMap / Overture Maps data</li>
           <li>Live earthquakes (USGS), disaster alerts (UN GDACS) and rain warnings on a World page</li>
           <li>Every report keeps how we heard of it; an incident closes only when four checks agree</li>
-          <li>Hindi and Marathi: messages read and answered in the sender's language, and the site itself in three languages</li>
+          <li>Hindi, Marathi and Gujarati: messages read and answered in the sender's language, and the site itself in three languages</li>
+          <li>The dispatch test repeated on the real roads of all five cities: 45% faster to critical emergencies than first come, first served</li>
           <li>SMS, WhatsApp and voice-call lines through a phone gateway, with signed requests</li>
           <li>Hospital desk for free beds and patient handovers</li>
           <li>Accounts with four roles: coordinator, crew, hospital and viewer</li>
@@ -707,7 +723,7 @@
         <h3 class="h3s">Next</h3>
         <ul class="ticks soon">
           <li>A mock drill with a college safety team, using real phones and a test number</li>
-          <li>More Indian languages, and live traffic on the routes</li>
+          <li>More Indian languages (Tamil, Bengali, Telugu), and live traffic on the routes</li>
           <li>A user study with real coordinators using the Race page</li>
         </ul>
       </div>

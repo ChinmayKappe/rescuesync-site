@@ -17,7 +17,7 @@ function render() {
   if (!V) return;
   const hs = V.hospitals;
   if (!hs.some(h => h.id === me)) me = hs[0] && hs[0].id;
-  const opts = hs.map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+  const opts = hs.map(h => `<option value="${esc(h.id)}">${esc(h.name)}${h.incoming.length ? ` (${h.incoming.length} coming)` : ''}</option>`).join('');
   if ($('hosp').dataset.k !== opts) { $('hosp').dataset.k = opts; $('hosp').innerHTML = opts; }
   $('hosp').value = me;
   $('demoNote').hidden = !!V.realHospitals;

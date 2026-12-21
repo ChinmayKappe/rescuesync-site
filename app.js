@@ -336,7 +336,7 @@ function renderMessages() {
   $('threads').innerHTML = V.threads.length ? V.threads.map((th, n) => {
     const last = th.msgs.at(-1), unread = th.msgs.filter(m => m.dir === 'in').length > (seenMsgs[th.id] || 0) && th.id !== selThread;
     return `<li><button type="button" data-thread="${esc(th.id)}" aria-current="${th.id === selThread}"><span class="av" style="background:${AVC[parseInt(th.id.slice(1)) % AVC.length]}">${esc(initials(th.name || '#'))}</span>
-      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.via && th.via !== 'SMS' ? `<span class="tvia${th.via === 'Voice call' ? ' voice' : ''}">${th.via === 'Voice call' ? '☎ Call' : 'WhatsApp'}</span> ` : ''}${th.lang && th.lang !== 'en' ? `<span class="tlang" title="Read and answered in ${th.lang === 'hi' ? 'Hindi' : 'Marathi'}">${th.lang === 'hi' ? 'हिन्दी' : 'मराठी'}</span> ` : ''}${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
+      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.via && th.via !== 'SMS' ? `<span class="tvia${th.via === 'Voice call' ? ' voice' : ''}">${th.via === 'Voice call' ? '☎ Call' : 'WhatsApp'}</span> ` : ''}${th.lang && th.lang !== 'en' ? `<span class="tlang" title="Read and answered in ${({ hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati' })[th.lang] || th.lang}">${({ hi: 'हिन्दी', mr: 'मराठी', gu: 'ગુજરાતી' })[th.lang] || th.lang}</span> ` : ''}${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
   }).join('') : '<li class="empty" style="padding:12px">No texts yet. They arrive as the scenario runs, or send one yourself.</li>';
   const th = V.threads.find(t => t.id === selThread);
   if (th) {
@@ -360,7 +360,7 @@ function renderPhone() {
   const EX = { hotel: ['we are 5 people stuck in room 712 hotel meridian, door is hot!!', 'old man fainted in the hotel car park, not responding', 'accident on station road near lake lane, bike and car, 2 injured'],
     quake: ['school ke paas building gir gayi, 3 log fase hai', 'my grandmother is injured, we are outside sunrise apartments', 'crack in the market road bridge, cars stuck'],
     flood: ['water entering our house near college road, 3 kids and 2 elders', 'bus stuck in the underpass, water rising fast', 'thank you!'] }[V.key]
-    || (/^pune/.test(V.key) ? ['लक्ष्मी रोड और बाजीराव रोड के पास आग, 3 लोग अंदर फंसे हैं', 'कर्वे रोडवर अपघात झाला, २ जण जखमी आहेत', 'smoke on shivaji road, my father cant breathe'] : []);
+    || (/^pune/.test(V.key) ? ['लक्ष्मी रोड और बाजीराव रोड के पास आग, 3 लोग अंदर फंसे हैं', 'कर्वे रोडवर अपघात झाला, २ जण जखमी आहेत', 'smoke on shivaji road, my father cant breathe'] : /^mumbai/.test(V.key) ? ['મિન્ટ રોડ પર બસ અને ટેક્સીનો અકસ્માત, બે લોકો ઘાયલ છે', 'मरीन ड्राइव के पास पानी भर गया, 4 लोग फंसे हैं', 'fire in a shop on kalbadevi road, smoke everywhere'] : []);
   const ex = EX.join('|');
   if ($('pfEx').dataset.k !== ex) { $('pfEx').dataset.k = ex; $('pfEx').innerHTML = EX.map(t => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join(''); }
   if (!$('pfMapBox').hidden) $('pfMap').innerHTML = RSMap.draw(V, { pick: true, place: pfPlace });

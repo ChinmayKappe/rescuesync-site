@@ -58,7 +58,7 @@
 
 <div class="simbar" id="simbar" hidden>
   <div class="wrap sb">
-    <p class="sb-now"><b id="clock">02:00</b> <span id="scnName">Hotel fire</span></p>
+    <p class="sb-now"><b id="clock">02:00</b> <span id="scnName">Hotel fire</span> <span class="drill-banner" id="drillBanner" hidden>DRILL · exercise only</span></p>
     <label class="sr" for="scenario">Scenario</label>
     <select id="scenario">
       <option value="hotel">Hotel fire, 2:00 AM</option>
@@ -67,12 +67,30 @@
     </select>
     <button id="play" type="button">Pause</button>
     <label class="sr" for="speed">Speed</label>
-    <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+    <select id="speed"><option value="real">Real time</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
     <label class="tog"><input id="auto" type="checkbox"> Auto-dispatch</label>
+    <label class="sr" for="traffic">Traffic</label>
+    <select id="traffic" title="How traffic slows the routes"><option value="off">No traffic</option><option value="typical">Traffic: time of day</option><option value="live">Traffic: live</option></select>
+    <button id="jamBtn" type="button" title="Report heavy traffic on a road">🚗 Jam</button>
     <button id="reset" type="button">Restart</button>
   </div>
 </div>
 
+<dialog id="jamDlg" class="jam-dlg" aria-labelledby="jamTitle">
+  <form method="dialog">
+    <h2 id="jamTitle">Heavy traffic on a road</h2>
+    <p id="jamNow" class="muted"></p>
+    <label for="jamRoad">Road</label>
+    <select id="jamRoad"></select>
+    <div class="jam-how" role="group" aria-label="How slow">
+      <button type="submit" value="0.2" class="bad">Stuck (20% speed)</button>
+      <button type="submit" value="0.5">Slow (50%)</button>
+      <button type="submit" value="clear">Clear</button>
+    </div>
+    <p class="muted small">Teams on the way switch to a quicker road if there is one. <span id="jamList"></span></p>
+    <button type="submit" value="" class="jam-x">Close</button>
+  </form>
+</dialog>
 <main>
 <!-- ================= HOME ================= -->
 <section data-view="home" id="view-home">
@@ -239,7 +257,7 @@
       <div class="rw">
         <div class="rw-col">
           <h3>Comes in</h3>
-          <div class="rw-i" style="--c:#c8371e"><span>☎</span><b>Voice calls</b><small>Caller speaks English, Hindi, Marathi or Gujarati; speech becomes text</small></div>
+          <div class="rw-i" style="--c:#c8371e"><span>☎</span><b>Voice calls</b><small>Caller speaks English or one of six Indian languages; speech becomes text</small></div>
           <div class="rw-i" style="--c:#2f6b4f"><span>✉</span><b>SMS and WhatsApp</b><small>Through any Twilio-style gateway, replies in the sender's language</small></div>
           <div class="rw-i" style="--c:#6b3fa0"><span>⚠</span><b>Official alerts</b><small>USGS earthquakes, UN GDACS, rain warnings, any CAP 1.2 alert</small></div>
           <div class="rw-i" style="--c:#2b4a8a"><span>⌖</span><b>Crew phones</b><small>Live GPS and "job done" from the responder screen</small></div>
@@ -254,9 +272,9 @@
         </div>
       </div>
       <div class="rw-stats">
-        <div><b>5</b><span>real cities</span><small>Pune · Mumbai · Delhi · Kathmandu · Istanbul</small></div>
+        <div><b>8</b><span>real cities</span><small>Pune · Mumbai · Delhi · Chennai · Kolkata · Hyderabad · Kathmandu · Istanbul</small></div>
         <div><b>3</b><span>countries</span><small>India · Nepal · Türkiye</small></div>
-        <div><b>4</b><span>languages</span><small>English · हिन्दी · मराठी · ગુજરાતી</small></div>
+        <div><b>7</b><span>languages</span><small>English · हिन्दी · मराठी · ગુજરાતી · தமிழ் · বাংলা · తెలుగు</small></div>
         <div><b>4</b><span>roles</span><small>coordinator · crew · hospital · viewer</small></div>
         <div><b>1</b><span>container</span><small>runs on any cloud or a laptop</small></div>
       </div>
@@ -339,7 +357,7 @@
 <!-- ================= MESSAGES ================= -->
 <section data-view="messages" id="view-messages" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English, Hinglish, Hindi, Marathi or Gujarati (in their own scripts too), typos and all. Replies go back in the same language. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
+    <div class="ph"><div><h1>Texts from the public</h1><p class="sec-lede">People text the control room in their own words, in English, Hinglish, Hindi, Marathi, Gujarati, Tamil, Bengali or Telugu (in their own scripts too), typos and all. Replies go back in the same language. RescueSync reads each message for what is happening, how many people and where, asks when something is missing, merges it with an incident it already knows about, and keeps the sender updated until help arrives.</p></div></div>
     <div class="msgs">
       <aside class="threads" aria-label="Conversations"><ol id="threads"></ol></aside>
       <section class="conv" id="conv" aria-live="polite"></section>
@@ -493,9 +511,9 @@
 <!-- ================= SCENARIOS ================= -->
 <section data-view="scenarios" id="view-scenarios" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">A fire, an earthquake and a flood, each with a scripted timeline of new reports and changes, on the real streets of five cities or in a practice town. Pick one to run it in the command centre.</p></div></div>
+    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">A fire, an earthquake and a flood, each with a scripted timeline of new reports and changes, on the real streets of eight cities or in a practice town. Pick one to run it in the command centre.</p></div></div>
     <div class="ph2"><h2 class="sec2">Real cities, real streets</h2></div>
-    <p class="sec-lede">The same three emergencies on the real road map of five cities in four countries. Teams start from real fire and police stations, ambulances go to real hospitals, and routes follow the real streets, bridges and flyovers.</p>
+    <p class="sec-lede">The same three emergencies on the real road map of eight cities in three countries. Teams start from real fire and police stations, ambulances go to real hospitals, and routes follow the real streets, bridges and flyovers.</p>
     <div class="cities" id="cityCards"></div>
     <div class="ph2"><h2 class="sec2">Practice town</h2></div>
     <p class="sec-lede">A simple made-up town, for learning how the screens work.</p>
@@ -565,6 +583,7 @@
   <div class="wrap page">
     <div class="ph"><div><h1>Race: who gets help there faster?</h1><p class="sec-lede">The same disaster on two maps: a rival (blue) against RescueSync (red). Fewer people waiting is better.</p></div></div>
 
+    <div class="study-bar" id="studyBar" hidden><span id="studyBarText"></span><button type="button" id="studyStop">Stop the session</button></div>
     <div class="race-setup">
       <div class="rs-step"><span class="rs-n">1</span><div><b>Pick a disaster</b>
         <div class="pickrow" id="raceScn">
@@ -593,7 +612,7 @@
         <div class="rs-head"><span class="sw a"></span><div><b id="raceNameA">You</b><small id="raceSubA"></small></div></div>
         <div class="rs-nums"><div><b id="raceWaitA">0</b><span>waiting now</span></div><div><b id="raceHelpA">0</b><span>helped</span></div><div><b id="raceTotalA">0</b><span>total waiting</span></div></div>
         <div class="mapbox livemap rmap"><svg id="raceMapA" viewBox="0 0 1000 600" role="img" aria-label="Rival's map"></svg></div>
-        <div class="race-pick" id="racePick"><p id="racePickHint"></p><div class="tbtns" id="racePickTeams"></div></div>
+        <div class="race-pick" id="racePick"><div class="race-sug" id="racePickSug" hidden></div><p id="racePickHint"></p><div class="tbtns" id="racePickTeams"></div></div>
       </div>
       <div class="rside b">
         <div class="rs-head"><span class="sw b"></span><div><b>RescueSync</b><small>Picks the most valuable trip for each team</small></div></div>
@@ -615,6 +634,15 @@
         <p class="btnrow"><button type="button" class="btn" id="raceStudyCsv">Download as CSV</button> <button type="button" class="btn ghost" id="raceStudyClear">Clear</button></p>
       </div>
     </div>
+
+    <div class="rcard study-panel">
+      <h2>User study</h2>
+      <p>For a study with real coordinators: each person plays four games, two on their own and two with RescueSync's suggestions, in a balanced order, then answers the ten questions of the System Usability Scale. Only a participant code is kept, never a name. Results stay on this device until you download them.</p>
+      <p class="muted" id="studySum"></p>
+      <p class="btnrow"><button type="button" class="btn primary" id="studyStart">Start a session</button> <button type="button" class="btn" data-study-dl="trials">Games (CSV)</button> <button type="button" class="btn" data-study-dl="sus">Questionnaire (CSV)</button> <button type="button" class="btn" data-study-dl="json">Everything (JSON)</button> <button type="button" class="btn ghost" id="studyClear">Delete all</button></p>
+      <p class="muted">Protocol, consent text and analysis: docs/user-study.md and experiments/user_study.js in the source code.</p>
+    </div>
+    <dialog class="study-dlg" id="studyDlg" aria-label="User study"><form method="dialog"><div id="studyBody"></div></form></dialog>
 
     <div class="race-end" id="raceEnd" hidden>
       <h2 id="raceEndT"></h2>
@@ -678,10 +706,16 @@
         <p class="rc-foot"><i class="key b"></i>first come, first served <i class="key a"></i>RescueSync · 45% faster overall, 14% less waiting (200 runs, p &lt; 0.0001)</p>
       </div>
       <div class="rcard">
+        <h2>At rush hour</h2>
+        <p class="rc-sub">The same 200 disasters starting at 6 PM, with evening traffic on the roads (a typical-day profile, an assumption). Minutes to reach critical emergencies.</p>
+        <div class="smbars"><div class="sm"><span>Clear roads</span><span class="sm-t"><i class="b" style="width:83%"></i><i class="a" style="width:46%"></i></span><em>6.5 min<small>was 11.8</small></em></div><div class="sm"><span>6 PM traffic</span><span class="sm-t"><i class="b" style="width:100%"></i><i class="a" style="width:55%"></i></span><em>7.9 min<small>was 14.3</small></em></div></div>
+        <p class="rc-foot"><i class="key b"></i>first come, first served <i class="key a"></i>RescueSync · still 45% faster in traffic (p &lt; 0.0001). A jam reported on a road re-routes teams already on the way.</p>
+      </div>
+      <div class="rcard">
         <h2>Texts in Indian languages</h2>
-        <p class="rc-sub">30 new messages in Indian scripts on the streets of Pune and Mumbai, checked once after the reader was finished.</p>
-        <div class="smbars"><div class="sm"><span>मराठी Marathi</span><span class="sm-t"><i class="a" style="width:100%;height:24px;top:0"></i></span><em>10 of 10<small>fully right</small></em></div><div class="sm"><span>हिन्दी Hindi</span><span class="sm-t"><i class="a" style="width:80%;height:24px;top:0"></i></span><em>8 of 10<small>fully right</small></em></div><div class="sm"><span>ગુજરાતી Gujarati</span><span class="sm-t"><i class="a" style="width:70%;height:24px;top:0"></i></span><em>7 of 10<small>fully right</small></em></div></div>
-        <p class="rc-foot">Street found in 30 of 30 · type of emergency right in 26 of 30</p>
+        <p class="rc-sub">Two sets of 30 new messages in Indian scripts, on real streets, each checked once after the reader was finished. Fully right means type, place and head count.</p>
+        <div class="smbars"><div class="sm"><span>मराठी Marathi</span><span class="sm-t"><i class="a" style="width:100%;height:24px;top:0"></i></span><em>10 of 10<small>fully right</small></em></div><div class="sm"><span>বাংলা Bengali</span><span class="sm-t"><i class="a" style="width:90%;height:24px;top:0"></i></span><em>9 of 10<small>fully right</small></em></div><div class="sm"><span>हिन्दी Hindi</span><span class="sm-t"><i class="a" style="width:80%;height:24px;top:0"></i></span><em>8 of 10<small>fully right</small></em></div><div class="sm"><span>ગુજરાતી Gujarati</span><span class="sm-t"><i class="a" style="width:70%;height:24px;top:0"></i></span><em>7 of 10<small>fully right</small></em></div><div class="sm"><span>தமிழ் Tamil</span><span class="sm-t"><i class="a" style="width:60%;height:24px;top:0"></i></span><em>6 of 10<small>fully right</small></em></div><div class="sm"><span>తెలుగు Telugu</span><span class="sm-t"><i class="a" style="width:50%;height:24px;top:0"></i></span><em>5 of 10<small>fully right</small></em></div></div>
+        <p class="rc-foot">Type of emergency right in 56 of 60 · street found in 50 of 60. When no street is found, RescueSync asks the sender.</p>
       </div>
     </div>
   </div>
@@ -710,7 +744,7 @@
         </ul>
         <h3 class="h3s">Done: connected to the real world</h3>
         <ul class="ticks">
-          <li>Five real cities in three countries: Pune, Mumbai, Delhi, Kathmandu and Istanbul, on OpenStreetMap / Overture Maps data</li>
+          <li>Real city maps from OpenStreetMap / Overture Maps: Pune, Mumbai, Delhi, Kathmandu and Istanbul</li>
           <li>Live earthquakes (USGS), disaster alerts (UN GDACS) and rain warnings on a World page</li>
           <li>Every report keeps how we heard of it; an incident closes only when four checks agree</li>
           <li>Hindi, Marathi and Gujarati: messages read and answered in the sender's language, and the site itself in three languages</li>
@@ -720,11 +754,18 @@
           <li>Accounts with four roles: coordinator, crew, hospital and viewer</li>
           <li>International standards: CAP 1.2 alerts in and out, GeoJSON map data; runs in one Docker container</li>
         </ul>
+        <h3 class="h3s">Done: ready for people to try</h3>
+        <ul class="ticks">
+          <li>Three more cities (Chennai, Kolkata, Hyderabad) and three more languages: Tamil, Bengali and Telugu</li>
+          <li>Traffic on the routes: rush hours, jams reported by the control room, and a live traffic feed when a provider key is set</li>
+          <li>A mock drill kit: a script of test texts in the city's language, a real-time clock, a DRILL badge and an after-drill report</li>
+          <li>A user study kit on the Race page: consent, balanced games with and without RescueSync's suggestions, and the System Usability Scale</li>
+        </ul>
         <h3 class="h3s">Next</h3>
         <ul class="ticks soon">
-          <li>A mock drill with a college safety team, using real phones and a test number</li>
-          <li>More Indian languages (Tamil, Bengali, Telugu), and live traffic on the routes</li>
-          <li>A user study with real coordinators using the Race page</li>
+          <li>Run the mock drill with the college safety team and report what happens</li>
+          <li>Run the user study with 8 to 12 coordinators</li>
+          <li>Run the server on a cloud host with a real SMS number and a live traffic key</li>
         </ul>
       </div>
       <aside class="ab-side">
@@ -739,6 +780,39 @@
 </section>
 
 <!-- ================= DOWNLOADS ================= -->
+<section data-view="drill" id="view-drill" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Mock drill</h1><p class="sec-lede">Practise with a real safety team and real phones. RescueSync gives you the script, keeps the time and writes the report. People run the drill: nothing here is a real emergency.</p></div></div>
+    <ol class="drill-steps">
+      <li><b>1. Plan</b><span>Pick a city map and print the script of test texts.</span></li>
+      <li><b>2. Phones</b><span>Volunteers send the texts. Crews open the responder screen. A hospital desk opens its screen.</span></li>
+      <li><b>3. Run</b><span>Start the drill. The clock runs in real time. The coordinator works the command centre.</span></li>
+      <li><b>4. Debrief</b><span>End the drill and download the report: times, texts and what went wrong.</span></li>
+    </ol>
+    <div class="drill-grid">
+      <div class="card drill-setup">
+        <h2>Drill</h2>
+        <label for="drillCity">City map</label>
+        <select id="drillCity"></select>
+        <label for="drillName">Name</label>
+        <input id="drillName" type="text" maxlength="80" value="Mock drill">
+        <label class="tog"><input id="drillReal" type="checkbox" checked> Real-time clock (one minute per minute)</label>
+        <p class="acts"><button type="button" class="primary" id="drillStart">Start drill</button><button type="button" id="drillEnd" hidden>End drill</button></p>
+        <p class="muted" id="drillStatus">No drill running.</p>
+      </div>
+      <div class="card drill-phones">
+        <h2>Phones</h2>
+        <div id="drillPhones"></div>
+      </div>
+    </div>
+    <div class="stats drill-stats" id="drillStats"></div>
+    <h2 class="sec2">Script of test texts</h2>
+    <p class="muted">Every text starts with DRILL. Streets are real; the emergencies are made up. Send them from the phones at the planned minute, or press Play to send one from here.</p>
+    <div class="tbl-wrap"><table class="drill-tbl" id="drillScript"></table></div>
+    <p class="acts"><button type="button" id="drillPrint">Print the script</button><button type="button" class="primary" id="drillReport">Download the report</button></p>
+    <p class="muted">Rules for the day: tell everyone nearby that a drill is on; never call or text 100, 101, 102, 108 or 112; stop the drill at once if a real emergency happens. The full plan, roles and forms are in docs/mock-drill.md in the source code.</p>
+  </div>
+</section>
 <section data-view="downloads" id="view-downloads" hidden>
   <div class="wrap page">
     <div class="ph"><div><h1>Downloads</h1><p class="sec-lede">Install RescueSync as an app, and save the current situation as a report or as data files for records, reviews and analysis.</p></div></div>
@@ -796,6 +870,7 @@
 <script src="lang.js"></script>
 <script src="comms.js"></script>
 <script src="citykit.js"></script>
+<script src="traffic.js"></script>
 <script src="cities/list.js"></script>
 <script src="engine.js"></script>
 <script src="map.js"></script>
@@ -806,9 +881,13 @@
 <script src="app.js"></script>
 <script src="results-ui.js"></script>
 <script src="race.js"></script>
+<script src="study-core.js"></script>
+<script src="study.js"></script>
 <script src="cap.js"></script>
 <script src="feeds.js"></script>
 <script src="world-ui.js"></script>
+<script src="drill.js"></script>
+<script src="drill-ui.js"></script>
 <script src="i18n.js"></script>
 <script src="login.js"></script>
 </body>

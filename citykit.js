@@ -99,7 +99,7 @@
     const ok = p => P.near(p, 40);
     const fire = pack.places.filter(p => p.k === 'fire' && ok(p) && isFire(p)), police = pack.places.filter(p => p.k === 'police' && ok(p) && isPolice(p));
     // real hospitals that look like hospitals: no clinics, departments, adverts or company names
-    const bad = /\||\s-\s|best|dept|department|solution|pvt|prison|surgeon|^dr\.?\s|polikl|semt|gastro|ward\b|clinic|pharmacy|yoga|naturopathy|ayur|homoeo|centre for|eye|dental|maternity|children|ent\b|neuro|cancer|ortho/i;
+    const bad = /\||\s-\s|best|dept|department|solution|pvt|prison|surgeon|^dr\.?\s|polikl|semt|gastro|ward\b|clinic|pharmacy|yoga|naturopathy|ayur|homoeo|centre for|eye|dental|maternity|children|ent\b|e\.? ?n\.? ?t\b|neuro|cancer|ortho/i;
     const score = h => (/general|civil|government|govt|sassoon|kem|aiims|lnjp|lok nayak|ram manohar|bir hospital|medical college|teaching|railway|devlet|eğitim ve araştırma|egitim ve arastirma|state|city hospital|jaslok|bombay hospital|st\.? george|gt hospital/i.test(h.name) ? 3 : 0) + h.c;
     const hosp = pack.places.filter(p => p.k === 'hospital' && ok(p) && !bad.test(p.name)).sort((a, b) => score(b) - score(a));
     const hs = [];
@@ -257,8 +257,11 @@
     for (const [cls, ni, , p] of pack.roads) {
       if (ni < 0) continue;
       const n = pack.names[ni]; if (n.length < 4 || /^\d+$/.test(n)) continue;
-      if (!by.has(n)) by.set(n, { name: n, cls, pts: [] });
-      const s = by.get(n); s.cls = Math.min(s.cls, cls);
+      // one street, however the map spells it: "King koti road" and "King Koti Road", "Troop Bazar Rd" and "Troop Bazar Road"
+      const key = n.toLowerCase().replace(/\./g, '').replace(/\brd$/, 'road').replace(/\bst$/, 'street').replace(/\bln$/, 'lane').replace(/\s+/g, ' ').trim();
+      if (!by.has(key)) by.set(key, { name: n, cls, pts: [] });
+      const s = by.get(key); s.cls = Math.min(s.cls, cls);
+      if (s.name === s.name.toLowerCase() && n !== n.toLowerCase() || /\b(rd|st|ln)\.?$/i.test(s.name) && !/\b(rd|st|ln)\.?$/i.test(n)) s.name = n;
       for (let k = 0; k < p.length; k += 2) { const q = s.pts; if (!q.length || Math.hypot(q[q.length - 2] - p[k], q[q.length - 1] - p[k + 1]) > 18) q.push(p[k], p[k + 1]); }
     }
     const list = [...by.values()].map(s => {

@@ -64,6 +64,69 @@
   "kb": 493
  },
  {
+  "key": "chennai",
+  "name": "Chennai",
+  "country": "India",
+  "center": [
+   13.078,
+   80.275
+  ],
+  "bbox": [
+   80.251944,
+   13.06443,
+   80.298056,
+   13.09157
+  ],
+  "roads": 4665,
+  "buildings": 7000,
+  "hospitals": 34,
+  "fire": 1,
+  "police": 6,
+  "kb": 430
+ },
+ {
+  "key": "kolkata",
+  "name": "Kolkata",
+  "country": "India",
+  "center": [
+   22.568,
+   88.352
+  ],
+  "bbox": [
+   88.32768,
+   22.55443,
+   88.37632,
+   22.58157
+  ],
+  "roads": 5347,
+  "buildings": 7000,
+  "hospitals": 32,
+  "fire": 2,
+  "police": 11,
+  "kb": 446
+ },
+ {
+  "key": "hyderabad",
+  "name": "Hyderabad",
+  "country": "India",
+  "center": [
+   17.385,
+   78.48
+  ],
+  "bbox": [
+   78.456467,
+   17.37143,
+   78.503533,
+   17.39857
+  ],
+  "roads": 7871,
+  "buildings": 7000,
+  "hospitals": 83,
+  "fire": 1,
+  "police": 18,
+  "kb": 511
+ },
+ {
   "key": "kathmandu",
   "name": "Kathmandu",
   "country": "Nepal",

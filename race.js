@@ -14,13 +14,14 @@
   };
   const KIND_IC = { fire: 'F', rescue: 'R', medical: '+', boat: 'B' };
   let key = 'hotel', rival = 'human', speed = 1, run = null;
+  let assist = false, trial = null;    // user study: RescueSync's suggestions shown to the player; the trial being played
 
   // ---------- setup choices ----------
-  $('raceScn').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || (run?.on && !run.done)) return; key = b.dataset.k; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); prep(); });
-  $('raceRival').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b || (run?.on && !run.done)) return; rival = b.dataset.r; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); prep(); });
-  $('raceSpeed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; speed = +b.dataset.s; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); if (run?.on && !run.paused) loop(); });
-  $('raceGo').addEventListener('click', () => { if (!run || run.done) { prep(); start(); } else if (!run.on) start(); else { run.paused = !run.paused; run.paused ? clearInterval(run.timer) : loop(); syncBtn(); } });
-  $('raceReset').addEventListener('click', () => { prep(); });
+  $('raceScn').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || trial || (run?.on && !run.done)) return; key = b.dataset.k; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); prep(); });
+  $('raceRival').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b || trial || (run?.on && !run.done)) return; rival = b.dataset.r; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); prep(); });
+  $('raceSpeed').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || trial) return; speed = +b.dataset.s; for (const x of e.currentTarget.children) x.classList.toggle('on', x === b); if (run?.on && !run.paused) loop(); });
+  $('raceGo').addEventListener('click', () => { if (trial && run && run.done) return; if (!run || run.done) { prep(); start(); } else if (!run.on) start(); else { run.paused = !run.paused; run.paused ? clearInterval(run.timer) : loop(); syncBtn(); } });
+  $('raceReset').addEventListener('click', () => { if (!trial) prep(); });
   $('raceEnd').addEventListener('click', () => { $('raceEnd').hidden = true; });
 
   const maps = { a: RSMap.live($('raceMapA')), b: RSMap.live($('raceMapB')) };
@@ -36,8 +37,8 @@
   }
   function prep() {
     if (run) clearInterval(run.timer);
-    run = { a: side(rival), b: side('smart'), t: 0, on: false, done: false, paused: false, pick: null, seen: {}, waits: [], moves: 0, started: 0 };
-    $('raceNameA').textContent = RIVAL[rival].name; $('raceSubA').textContent = RIVAL[rival].sub;
+    run = { a: side(rival), b: side('smart'), t: 0, on: false, done: false, paused: false, pick: null, seen: {}, waits: [], moves: 0, followed: 0, started: 0, trial };
+    $('raceNameA').textContent = RIVAL[rival].name; $('raceSubA').textContent = rival === 'human' && assist ? 'RescueSync suggests, you decide' : RIVAL[rival].sub;
     $('raceEnd').hidden = true; $('racePick').hidden = rival !== 'human';
     $('raceBoard').classList.toggle('human', rival === 'human');
     draw(); chart(); teamPicker(); syncBtn();
@@ -76,7 +77,12 @@
     $('raceEndNameA').textContent = RIVAL[rival].name;
     $('raceEndBarA').style.width = (A / Math.max(A, B) * 100) + '%'; $('raceEndBarB').style.width = (B / Math.max(A, B) * 100) + '%';
     $('raceEnd').hidden = false;
-    if (rival === 'human') {
+    if (run.trial) {
+      const avg = run.waits.length ? run.waits.reduce((x, y) => x + y, 0) / run.waits.length : null;
+      $('raceEndNote').textContent = `You sent ${run.moves} teams${assist ? `, ${run.followed} of them as suggested` : ''}.`;
+      const t = run.trial; trial = null;
+      t.done({ scenario: key, assisted: assist, you: Math.round(A), rescuesync: Math.round(B), dispatches: run.moves, followed: run.followed, avgDecisionSec: avg == null ? null : +avg.toFixed(1), minutes: run.t, seconds: Math.round((performance.now() - run.started) / 1000) });
+    } else if (rival === 'human') {
       const avg = run.waits.length ? run.waits.reduce((x, y) => x + y, 0) / run.waits.length : null;
       const rec = { when: new Date().toISOString().slice(0, 16).replace('T', ' '), scenario: key, you: Math.round(A), rescuesync: Math.round(B), dispatches: run.moves, avgDecisionSec: avg == null ? '' : +avg.toFixed(1), minutes: run.t };
       const all = study(); all.push(rec); try { localStorage.setItem('rescuesync-study', JSON.stringify(all)); } catch (e) {}
@@ -116,17 +122,30 @@
   function teamPicker() {
     if (rival !== 'human') return;
     const v = run.a.e.view(), i = run.pick && v.incidents.find(x => x.id === run.pick && x.status === 'open');
+    const sug = assist && run.on && !run.done ? v.recs.filter(r => r.type === 'send').slice(0, 3) : [];
+    $('racePickSug').innerHTML = sug.length ? `<p><b>RescueSync suggests</b> (press to send, or choose yourself below)</p><div class="tbtns">${sug.map(r => `<button type="button" class="tbtn sug" data-rt="${esc(r.team)}" data-ri="${esc(r.incident)}"><span class="kb k-${v.teams.find(t => t.id === r.team).kind}">${KIND_IC[v.teams.find(t => t.id === r.team).kind]}</span><span><b>${esc(r.teamName)} → ${esc(r.incident)}</b><small>${r.eta} min · ${esc(r.title)}</small></span></button>`).join('')}</div>` : '';
+    $('racePickSug').hidden = !sug.length; run.lastSug = sug;
     if (!i) { run.pick = null; $('racePickHint').textContent = run.on ? 'Click an emergency pin on your map.' : 'Press Start, then click an emergency pin on your map.'; $('racePickTeams').innerHTML = ''; return; }
     const needs = i.unmet;
     $('racePickHint').innerHTML = `<b>${esc(i.title)}</b> · ${i.people} at risk · ${i.injured} injured · ${needs.length ? 'needs ' + needs.map(k => v.kinds[k].label.toLowerCase()).join(', ') : 'has all the teams it needs'}`;
     const free = v.teams.filter(t => t.status === 'idle').map(t => ({ t, eta: run.a.e.etaOf(t.id, i.id), fits: needs.includes(t.kind) })).sort((a, b) => b.fits - a.fits || a.eta - b.eta);
     $('racePickTeams').innerHTML = free.length ? free.map(({ t, eta, fits }) => `<button type="button" class="tbtn${fits ? '' : ' dim'}" data-t="${esc(t.id)}"><span class="kb k-${t.kind}">${KIND_IC[t.kind]}</span><span><b>${esc(t.name)}</b><small>${eta} min away${fits ? '' : ' · not needed here'}</small></span></button>`).join('') : '<p class="muted">No free teams right now. Wait for one to finish.</p>';
   }
+  $('racePickSug').addEventListener('click', e => {
+    const b = e.target.closest('[data-rt]'); if (!b || !run.on || run.done) return;
+    const id = b.dataset.ri;
+    try { run.a.e.dispatch(b.dataset.rt, id); } catch (err) { return; }
+    run.moves++; run.followed++;
+    if (run.seen[id] != null && run.seen[id] > 0) { run.waits.push((performance.now() - run.seen[id]) / 1000); run.seen[id] = -1; }
+    draw(); teamPicker();
+  });
   $('racePickTeams').addEventListener('click', e => {
     const b = e.target.closest('[data-t]'); if (!b || !run.on || run.done || !run.pick) return;
     const id = run.pick;
     try { run.a.e.dispatch(b.dataset.t, id); } catch (err) { return; }
     run.moves++;
+    // choosing the very team RescueSync suggested for this emergency counts as following it
+    if (assist && (run.lastSug || []).some(r => r.team === b.dataset.t && r.incident === id)) run.followed++;
     if (run.seen[id] != null && run.seen[id] > 0) { run.waits.push((performance.now() - run.seen[id]) / 1000); run.seen[id] = -1; }
     draw(); teamPicker();
   });
@@ -148,6 +167,16 @@
   });
   $('raceStudyClear').addEventListener('click', () => { try { localStorage.removeItem('rescuesync-study'); } catch (e) {} studyTable(); });
 
-  window.RSRace = { show() { if (!run) prep(); studyTable(); }, hide() { if (run?.on && !run.done && !run.paused) { run.paused = true; clearInterval(run.timer); syncBtn(); } } };
+  // the user study (study.js) plays trials through this: a fixed disaster, 1x speed, with or without suggestions
+  function playTrial(o) {
+    if (run) clearInterval(run.timer);
+    trial = { done: o.done }; key = o.scenario; rival = 'human'; assist = !!o.assisted; speed = 1;
+    for (const x of $('raceScn').children) x.classList.toggle('on', x.dataset.k === key);
+    for (const x of $('raceRival').children) x.classList.toggle('on', x.dataset.r === 'human');
+    for (const x of $('raceSpeed').children) x.classList.toggle('on', x.dataset.s === '1');
+    prep(); start();
+  }
+  function stopTrial() { trial = null; assist = false; if (run) clearInterval(run.timer); prep(); }
+  window.RSRace = { playTrial, stopTrial, get busy() { return !!trial; }, show() { if (!run) prep(); studyTable(); }, hide() { if (run?.on && !run.done && !run.paused) { run.paused = true; clearInterval(run.timer); syncBtn(); } } };
   if (location.hash === '#race') window.RSRace.show();
 })();

@@ -217,6 +217,25 @@
         <circle cx="${cx}" cy="${cy}" r="11" fill="${c.water ? '#2a78b5' : '#d0312d'}" stroke="#fff" stroke-width="2.5"/><rect x="${cx - 6}" y="${cy - 2}" width="12" height="4" rx="1" fill="#fff"/></g>`;
     }).join('');
   }
+  // roads slowed by a live feed or a reported jam: red when crawling (under 40% of normal speed), orange when slow
+  let jamKey = '', jamSvg = '';
+  function jams(V) {
+    const pack = V.scenario && V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city];
+    const slow = pack && V.traffic && V.traffic.mode !== 'off' ? (V.traffic.live || []).filter(l => l.ratio < 0.7) : [];
+    const k = (pack ? pack.key : '') + '|' + slow.map(l => l.road + ':' + l.ratio.toFixed(2)).join(',');
+    if (k === jamKey) return jamSvg;
+    jamKey = k; jamSvg = '';
+    if (!slow.length) return jamSvg;
+    const want = new Map(slow.map(l => [l.road, l]));
+    const lines = { red: [], orange: [] };
+    for (const r of pack.roads) {
+      const l = r[1] >= 0 && want.get(pack.names[r[1]]);
+      if (l && r[3].length >= 4) lines[l.ratio < 0.4 ? 'red' : 'orange'].push(flatD(r[3]));
+    }
+    const col = { red: '#d0312d', orange: '#e8891c' };
+    for (const c of ['orange', 'red']) if (lines[c].length) jamSvg += `<path class="jam" d="${lines[c].join('')}" fill="none" stroke="${col[c]}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".75" stroke-dasharray="10 6"><title>${esc(slow.filter(l => (l.ratio < 0.4) === (c === 'red')).map(l => `${l.road}: ${Math.round(l.ratio * 100)}% of normal speed (${l.src})`).join('\n'))}</title></path>`;
+    return jamSvg;
+  }
   const routePts = (t, at) => [[at ? at.x : t.x, at ? at.y : t.y], ...(t.path || [])];
 
   function pin(i, sel, small) {
@@ -265,7 +284,7 @@
 
   // a static picture of the map (report picker, responder phone, message locations)
   function draw(V, { sel, pick, place, focus } = {}) {
-    let h = DEFS + base(V.key, V.scenario, V.hospitals) + closures(V);
+    let h = DEFS + base(V.key, V.scenario, V.hospitals) + jams(V) + closures(V);
     if (!pick) h += V.incidents.filter(i => i.status === 'open').map(fx).join('') + routes(V);
     h += resolved(V);
     if (!pick) for (const t of V.teams) { const p = spot(V, t); h += `<g transform="translate(${p.x} ${p.y})" opacity="${focus && focus !== t.id ? .55 : 1}">${teamBadge(t, V.kinds, t.status === 'idle' || focus === t.id, focus === t.id)}</g>`; }
@@ -307,7 +326,7 @@
     function update(V, o = {}) {
       opts = o;
       if (key !== V.key) { L.base.innerHTML = base(V.key, V.scenario, V.hospitals); prev = null; key = V.key; }
-      L.fx.innerHTML = closures(V) + V.incidents.filter(i => i.status === 'open').map(fx).join('');
+      L.fx.innerHTML = jams(V) + closures(V) + V.incidents.filter(i => i.status === 'open').map(fx).join('');
       L.trails.innerHTML = o.trails === false ? '' : trails(V);
       L.routes.innerHTML = routes(V);
       L.done.innerHTML = resolved(V);

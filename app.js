@@ -26,11 +26,12 @@ const PAGES = [
   { id: 'messages', name: 'Texts', desc: 'Messages from the public, read automatically', sim: true, ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' },
   { id: 'incidents', name: 'Incidents', desc: 'Every emergency, and report a new one', sim: true, ic: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' },
   { id: 'teams', name: 'Teams', desc: 'Rescue teams, ambulances and beds', sim: true, ic: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>' },
-  { id: 'scenarios', name: 'Scenarios', desc: 'Fire, earthquake and flood in 5 real cities', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
+  { id: 'scenarios', name: 'Scenarios', desc: 'Fire, earthquake and flood in 8 real cities', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
   { id: 'activity', name: 'Activity', desc: 'Chart and situation log', sim: true, ic: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
   { id: 'how', name: 'How it works', desc: 'Priority score and team matching', ic: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>' },
   { id: 'race', name: 'Race', desc: 'RescueSync against a rival, or against you', ic: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>' },
   { id: 'results', name: 'Results', desc: 'Six ways of sending help, compared', ic: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>' },
+  { id: 'drill', name: 'Mock drill', desc: 'Practise with real phones: script, timer and report', ic: '<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/>' },
   { id: 'downloads', name: 'Downloads', desc: 'Install the app, reports and data files', ic: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>' },
   { id: 'about', name: 'About', desc: 'The team, the problem and future scope', ic: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>' },
 ];
@@ -40,7 +41,7 @@ const PG = Object.fromEntries(PAGES.map(p => [p.id, p]));
 const GROUPS = [
   { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
   { id: 'explore', name: 'Explore', pages: ['race', 'sim', 'scenarios', 'how', 'results'] },
-  { id: 'project', name: 'Project', pages: ['downloads', 'about'] },
+  { id: 'project', name: 'Project', pages: ['drill', 'downloads', 'about'] },
 ];
 const item = p => `<a href="#${p.id}" data-nav="${p.id}"><span class="mi">${svgI(p.ic)}</span><span><b>${p.name}</b><small>${p.desc}</small></span><span class="badge" data-badge="${p.id}" hidden></span></a>`;
 $('nav').innerHTML = `<a class="nav-top" href="#home" data-nav="home">Home</a>` + GROUPS.map(g => `
@@ -123,10 +124,10 @@ function toast(msg, opt = {}) {
 
 // ---------- real cities: loaded on demand from cities/<key>.js (OpenStreetMap / Overture Maps) ----------
 const DATA = { STREETS, KINDS, HAZARD_KIND, TYPE_LABEL, SCENARIOS, COMMS: RSComms, CITIES: {} };
-const CITY_ORDER = ['pune', 'mumbai', 'delhi', 'kathmandu', 'istanbul'];
+const CITY_ORDER = ['pune', 'mumbai', 'delhi', 'chennai', 'kolkata', 'hyderabad', 'kathmandu', 'istanbul'];
 const CITY_LIST = (self.RS_CITY_LIST || []).slice().sort((a, b) => (CITY_ORDER.indexOf(a.key) + 1 || 99) - (CITY_ORDER.indexOf(b.key) + 1 || 99));
 const cityLoads = {};
-const cityOfKey = key => SCENARIOS[key]?.city || (/^([a-z]+)-(fire|quake|flood)$/.exec(key) || [])[1] || null;
+const cityOfKey = key => SCENARIOS[key]?.city || (/^(?:drill:)?([a-z]+)-(fire|quake|flood)$/.exec(key) || [])[1] || null;
 function loadCity(city) {
   if (!city || DATA.CITIES[city]) return Promise.resolve();
   return cityLoads[city] ||= new Promise((ok, fail) => {
@@ -140,7 +141,7 @@ function loadCity(city) {
 const streetsFor = sc => sc?.city && DATA.CITIES[sc.city] ? RSCityKit.streets(DATA.CITIES[sc.city]) : STREETS;
 
 // ---------- data source: server when reachable, in-browser engine otherwise ----------
-const ROUTES = { dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
+const ROUTES = { dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', traffic: '/api/traffic', drill: '/api/drill', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
 async function act(name, body = {}) {
   try {
     if (name === 'scenario') await loadCity(cityOfKey(body.key));
@@ -156,10 +157,12 @@ async function act(name, body = {}) {
     if (name === 'dispatchAll') local.dispatchAll();
     if (name === 'report') out = local.report(body);
     if (name === 'control') local.setControl(body);
+    if (name === 'traffic') out = local.setTraffic(body);
+    if (name === 'drill') { if (body.key) await loadCity(cityOfKey(body.key)); out = local.drill({ ...body, now: Date.now() }); }
     if (name === 'scenario') local.load(body.key);
     if (name === 'sms') out = local.sms(body);
     if (name === 'smsReply') local.smsReply(body.thread, body.text);
-    if (name === 'control' || name === 'scenario') scheduleLocal();
+    if (name === 'control' || name === 'scenario' || name === 'drill') scheduleLocal();
     show(local.view());
     return out;
   } catch (e) { toast(e.message, { alert: true, always: true }); }
@@ -173,7 +176,7 @@ function goLive() {
 }
 function goOffline() {
   mode = 'offline';
-  local = createEngine(DATA);
+  local = createEngine(DATA, { traffic: 'typical' });
   const hot = window.claude?.hot;
   const start = async d => {
     await loadCity(cityOfKey(d?.S?.key) || 'pune').catch(() => {});
@@ -208,6 +211,7 @@ function show(v) {
   if (hist.length && hist[hist.length - 1].t === V.t) hist[hist.length - 1] = pt; else hist.push(pt);
   alerts(prevKey !== V.key);
   render();
+  self.RSDrillUI?.update(V);
 }
 function alerts(reset) {
   const ids = new Set(V.incidents.map(i => i.id)), gaps = new Set(V.recs.filter(r => r.type === 'gap').map(r => r.key));
@@ -336,7 +340,7 @@ function renderMessages() {
   $('threads').innerHTML = V.threads.length ? V.threads.map((th, n) => {
     const last = th.msgs.at(-1), unread = th.msgs.filter(m => m.dir === 'in').length > (seenMsgs[th.id] || 0) && th.id !== selThread;
     return `<li><button type="button" data-thread="${esc(th.id)}" aria-current="${th.id === selThread}"><span class="av" style="background:${AVC[parseInt(th.id.slice(1)) % AVC.length]}">${esc(initials(th.name || '#'))}</span>
-      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.via && th.via !== 'SMS' ? `<span class="tvia${th.via === 'Voice call' ? ' voice' : ''}">${th.via === 'Voice call' ? '☎ Call' : 'WhatsApp'}</span> ` : ''}${th.lang && th.lang !== 'en' ? `<span class="tlang" title="Read and answered in ${({ hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati' })[th.lang] || th.lang}">${({ hi: 'हिन्दी', mr: 'मराठी', gu: 'ગુજરાતી' })[th.lang] || th.lang}</span> ` : ''}${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
+      <b>${unread ? '● ' : ''}${esc(th.name || th.from)}${th.id === myThread && (th.name || '') !== 'You' ? ' (you)' : ''}</b><time>${esc(last.at)}</time><small>${th.via && th.via !== 'SMS' ? `<span class="tvia${th.via === 'Voice call' ? ' voice' : ''}">${th.via === 'Voice call' ? '☎ Call' : 'WhatsApp'}</span> ` : ''}${th.lang && th.lang !== 'en' ? `<span class="tlang" title="Read and answered in ${({ hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati', ta: 'Tamil', bn: 'Bengali', te: 'Telugu' })[th.lang] || th.lang}">${({ hi: 'हिन्दी', mr: 'मराठी', gu: 'ગુજરાતી', ta: 'தமிழ்', bn: 'বাংলা', te: 'తెలుగు' })[th.lang] || th.lang}</span> ` : ''}${th.waiting ? 'Waiting for details · ' : th.incident ? esc(th.incident) + ' · ' : ''}${esc(last.text)}</small></button></li>`;
   }).join('') : '<li class="empty" style="padding:12px">No texts yet. They arrive as the scenario runs, or send one yourself.</li>';
   const th = V.threads.find(t => t.id === selThread);
   if (th) {
@@ -360,7 +364,7 @@ function renderPhone() {
   const EX = { hotel: ['we are 5 people stuck in room 712 hotel meridian, door is hot!!', 'old man fainted in the hotel car park, not responding', 'accident on station road near lake lane, bike and car, 2 injured'],
     quake: ['school ke paas building gir gayi, 3 log fase hai', 'my grandmother is injured, we are outside sunrise apartments', 'crack in the market road bridge, cars stuck'],
     flood: ['water entering our house near college road, 3 kids and 2 elders', 'bus stuck in the underpass, water rising fast', 'thank you!'] }[V.key]
-    || (/^pune/.test(V.key) ? ['लक्ष्मी रोड और बाजीराव रोड के पास आग, 3 लोग अंदर फंसे हैं', 'कर्वे रोडवर अपघात झाला, २ जण जखमी आहेत', 'smoke on shivaji road, my father cant breathe'] : /^mumbai/.test(V.key) ? ['મિન્ટ રોડ પર બસ અને ટેક્સીનો અકસ્માત, બે લોકો ઘાયલ છે', 'मरीन ड्राइव के पास पानी भर गया, 4 लोग फंसे हैं', 'fire in a shop on kalbadevi road, smoke everywhere'] : []);
+    || (/^pune/.test(V.key) ? ['लक्ष्मी रोड और बाजीराव रोड के पास आग, 3 लोग अंदर फंसे हैं', 'कर्वे रोडवर अपघात झाला, २ जण जखमी आहेत', 'smoke on shivaji road, my father cant breathe'] : /^mumbai/.test(V.key) ? ['મિન્ટ રોડ પર બસ અને ટેક્સીનો અકસ્માત, બે લોકો ઘાયલ છે', 'मरीन ड्राइव के पास पानी भर गया, 4 लोग फंसे हैं', 'fire in a shop on kalbadevi road, smoke everywhere'] : /^chennai/.test(V.key) ? ['மூர் சாலையில் கார் மோதியது, 3 பேர் காயமடைந்தனர்', 'எல்லிஸ் சாலையில் ஒரு வீட்டில் தீ பிடித்துள்ளது, புகை அதிகம்', 'water entering houses on pantheon road, 5 of us stuck'] : /^kolkata/.test(V.key) ? ['চৌরঙ্গী রোডে একটা বাড়িতে আগুন লেগেছে, তিনজন ভিতরে আটকে', 'মহাত্মা গান্ধী রোডে লরি উল্টে গেছে, চালক আহত', 'old man fainted near park street'] : /^hyderabad/.test(V.key) ? ['జాంబాగ్ రోడ్డులో లారీ బోల్తా పడింది, ఇద్దరికి గాయాలు', 'సుల్తాన్ బజార్ రోడ్డులో షాపులో మంటలు, ముగ్గురు లోపల చిక్కుకున్నారు', 'smoke from a building on abids road, people on the terrace'] : []);
   const ex = EX.join('|');
   if ($('pfEx').dataset.k !== ex) { $('pfEx').dataset.k = ex; $('pfEx').innerHTML = EX.map(t => `<button type="button" data-ex="${esc(t)}">${esc(t)}</button>`).join(''); }
   if (!$('pfMapBox').hidden) $('pfMap').innerHTML = RSMap.draw(V, { pick: true, place: pfPlace });
@@ -431,8 +435,16 @@ function renderHead() {
     ['Teams available', `${s.free}/${s.teams}`], ['Avg. response', s.avgResponse == null ? '–' : s.avgResponse + ' min']];
   $('stats').innerHTML = stat.map(([l, v, hot]) => `<div class="${hot && +v > 0 ? 'hot' : ''}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
   $('play').textContent = V.running ? 'Pause' : 'Resume';
-  if (document.activeElement !== $('scenario')) $('scenario').value = V.key;
-  $('speed').value = V.speed; $('auto').checked = V.auto;
+  if (document.activeElement !== $('scenario')) $('scenario').value = V.key.replace(/^drill:/, '');
+  $('speed').value = V.realtime ? 'real' : V.speed; $('auto').checked = V.auto;
+  $('drillBanner').hidden = !(V.drill && V.drill.ended == null);
+  if (V.traffic) {
+    if (document.activeElement !== $('traffic')) $('traffic').value = V.traffic.mode;
+    $('traffic').title = V.traffic.label + '. How traffic slows the routes';
+    $('jamBtn').hidden = !V.scenario.city;
+    const n = (V.traffic.live || []).filter(l => l.src === 'control room').length;
+    $('jamBtn').textContent = n ? `🚗 Jam (${n})` : '🚗 Jam';
+  }
   // badges: actions waiting on the command centre, open incidents
   const waiting = V.recs.length;
   for (const b of document.querySelectorAll('[data-badge=command]')) { b.textContent = waiting; b.hidden = !waiting; b.title = `${waiting} recommendation${waiting === 1 ? '' : 's'} waiting`; }
@@ -727,6 +739,8 @@ $('watch').addEventListener('click', e => {
 window.RSApp = {
   runScenario(key) { sel = null; act('scenario', { key }).then(() => go('command')); },
   refreshWatch() { watchKey = ''; if (V && view === 'command') renderWatch(); },
+  // for the drill and study pages
+  get V() { return V; }, get mode() { return mode; }, act, loadCity, DATA, CITY_LIST, esc, toast, showCopy, go,
 };
 
 // the two questions, answered on the home page with the live simulation's numbers
@@ -771,8 +785,27 @@ $('rHazard').addEventListener('input', e => $('rHazOut').textContent = e.target.
 $('recs').addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) act('dispatch', { teamId: b.dataset.team, incidentId: b.dataset.inc }); });
 $('approveAll').addEventListener('click', () => act('dispatchAll'));
 $('play').addEventListener('click', () => V && act('control', { running: !V.running }));
-$('speed').addEventListener('change', e => act('control', { speed: +e.target.value }));
+$('speed').addEventListener('change', e => act('control', { speed: e.target.value === 'real' ? 'real' : +e.target.value }));
 $('auto').addEventListener('change', e => act('control', { auto: e.target.checked }));
+$('traffic').addEventListener('change', e => act('traffic', { mode: e.target.value }));
+// report a jam: the longest named main roads of the city, slowed roads first
+$('jamBtn').addEventListener('click', () => {
+  const pack = V && V.scenario.city && self.RS_CITIES[V.scenario.city];
+  if (!pack) return;
+  const len = new Map();
+  for (const [cl, ni, , p] of pack.roads) if (ni >= 0 && cl <= 3) { let d = 0; for (let k = 2; k < p.length; k += 2) d += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]); len.set(pack.names[ni], (len.get(pack.names[ni]) || 0) + d); }
+  const live = new Map((V.traffic.live || []).map(l => [l.road, l]));
+  const names = [...len].sort((a, b) => (live.has(b[0]) - live.has(a[0])) || b[1] - a[1]).slice(0, 40).map(x => x[0]);
+  $('jamRoad').innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}${live.has(n) ? ` (now ${Math.round(live.get(n).ratio * 100)}%)` : ''}</option>`).join('');
+  $('jamNow').textContent = V.traffic.label + '.';
+  $('jamList').textContent = live.size ? 'Slowed now: ' + [...live.values()].map(l => `${l.road} ${Math.round(l.ratio * 100)}%`).join(', ') + '.' : '';
+  $('jamDlg').showModal();
+});
+$('jamDlg').addEventListener('close', () => {
+  const v = $('jamDlg').returnValue, road = $('jamRoad').value;
+  if (!v || !road) return;
+  act('traffic', v === 'clear' ? { road, clear: true } : { road, ratio: +v });
+});
 $('scenario').addEventListener('change', e => { sel = null; act('scenario', { key: e.target.value }); });
 $('reset').addEventListener('click', () => { sel = null; act('scenario', { key: V.key }); });
 $('cityCards').addEventListener('click', e => { const b = e.target.closest('[data-run]'); if (!b) return; if (b.dataset.run !== V.key) { sel = null; act('scenario', { key: b.dataset.run }); } go('command'); });

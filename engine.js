@@ -35,6 +35,20 @@
   // time to every incident comes from a single search.
   const KIT = D.CITYKIT || (typeof RSCityKit !== 'undefined' ? RSCityKit : (typeof require === 'function' ? require('./citykit.js') : null));
   const CITY_F = [1.45, 1.3, 1.2, 1.1, 0.95, 0.7];
+  // traffic (public/traffic.js): each road's speed is also multiplied by a factor for the time of day or a live feed;
+  // the factors are worked out once per hour of the scenario clock (or when live speeds change)
+  const TR = D.TRAFFIC || (typeof RSTraffic !== 'undefined' ? RSTraffic : (typeof require === 'function' ? require('./traffic.js') : null));
+  const nowMin = () => (SCENARIOS[S.key]?.start || 0) + S.t;
+  const tKey = () => TR && S.traffic ? TR.key(S.traffic, nowMin()) : 'off';
+  const tFac = (main, name) => TR && S.traffic ? TR.factor(S.traffic, main, name, nowMin()) : 1;
+  function cityTF(g) {
+    const k = tKey();
+    if (g.tf && g.tf.k === k) return g.tf.a;
+    const a = new Float32Array(g.E.length);
+    g.E.forEach((e, n) => { a[n] = tFac(e.cl <= 2, e.name); });
+    g.tf = { k, a };
+    return a;
+  }
   const cities = () => D.CITIES || (typeof self !== 'undefined' && self.RS_CITIES) || {};
   const cityOf = key => { const sc = SCENARIOS[key || (S && S.key)]; return sc && sc.city ? cities()[sc.city] || null : null; };
   const graphs = new Map();
@@ -47,7 +61,7 @@
       for (let k = 2; k < p.length; k += 2) {
         const a = node(p[k - 2], p[k - 1]), b = node(p[k], p[k + 1]);
         if (a === b) continue;
-        const e = E.length; E.push({ a, b, len: Math.hypot(X[a] - X[b], Y[a] - Y[b]), f: CITY_F[cl] || 1, name: ni >= 0 ? pack.names[ni] : '' });
+        const e = E.length; E.push({ a, b, len: Math.hypot(X[a] - X[b], Y[a] - Y[b]), f: CITY_F[cl] || 1, cl, name: ni >= 0 ? pack.names[ni] : '' });
         adj[a].push(e); adj[b].push(e);
       }
     }
@@ -92,7 +106,7 @@
     return -1;
   }
   function cityTree(g, src, bl) {
-    const ck = bl.key + '|' + src;
+    const tf = cityTF(g), ck = bl.key + '|' + g.tf.k + '|' + src;
     if (g.trees.has(ck)) { const t = g.trees.get(ck); g.trees.delete(ck); g.trees.set(ck, t); return t; }
     const n = g.X.length, D2 = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
     const hk = [], hv = [];                     // binary heap of (cost, node)
@@ -104,7 +118,7 @@
       if (k0 > D2[u]) continue;
       for (const e of g.adj[u]) {
         if (bl.b[e]) continue;
-        const E = g.E[e], v = E.a === u ? E.b : E.a, nd = D2[u] + E.len / E.f;
+        const E = g.E[e], v = E.a === u ? E.b : E.a, nd = D2[u] + E.len / (E.f * tf[e]);
         if (nd < D2[v]) { D2[v] = nd; prev[v] = e; push(nd, v); }
       }
     }
@@ -121,7 +135,8 @@
     const t = cityTree(g, A, bl);
     if (!Number.isFinite(t.D[B])) return [{ x: to.x, y: to.y, f: OFF * 0.6, name: '' }];      // cut off: cross-country, slowly
     const pts = [];
-    for (let v = B; v !== A;) { const E = g.E[t.prev[v]]; pts.unshift({ x: g.X[v], y: g.Y[v], f: E.f, name: E.name }); v = E.a === v ? E.b : E.a; }
+    const tf = cityTF(g);
+    for (let v = B; v !== A;) { const E = g.E[t.prev[v]]; pts.unshift({ x: g.X[v], y: g.Y[v], f: E.f * tf[t.prev[v]], b: E.f, m: E.cl <= 2, name: E.name }); v = E.a === v ? E.b : E.a; }
     return [...(Math.hypot(g.X[A] - from.x, g.Y[A] - from.y) > 1 ? [{ x: g.X[A], y: g.Y[A], f: OFF, name: '' }] : []), ...pts, { x: to.x, y: to.y, f: OFF, name: '' }]
       .filter((p, n, a) => n === 0 ? dist(p, from) > 0.5 : dist(p, a[n - 1]) > 0.5);
   }
@@ -138,7 +153,7 @@
   }
   function closedFor(cls) { return (S.closures || []).filter(c => c.active && !(c.water && cls === 'boat')); }
   function netFor(cls) {
-    const closed = closedFor(cls), key = cls + '|' + closed.map(c => c.id).join(',');
+    const closed = closedFor(cls), key = cls + '|' + closed.map(c => c.id).join(',') + '|' + tKey();
     if (nets.has(key)) return nets.get(key);
     const edges = [];
     const addLine = (v, at, lo, hi, name, f) => {
@@ -152,7 +167,7 @@
         const a = v ? { x: at, y: pts[k] } : { x: pts[k], y: at }, b = v ? { x: at, y: pts[k + 1] } : { x: pts[k + 1], y: at };
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         if (closed.some(c => inside(c, mid))) continue;
-        edges.push({ a, b, len: dist(a, b), f, name });
+        edges.push({ a, b, len: dist(a, b), f: f * tFac(f > 1, name), b0: f, name });
       }
     };
     for (const x of RX) addLine(true, x, RY[0], RY[RY.length - 1], ST.x[x], (ST.arterial?.x || []).includes(x) ? 1.25 : 1);
@@ -176,7 +191,7 @@
   // quickest route from a point to a point for a kind of vehicle: [{x, y, f, name}], each point with the speed
   // factor of the stretch that ends there
   function route(c, from, to) {
-    const ck = c + '|' + nk(from) + '|' + nk(to) + '|' + (S.closures || []).filter(x => x.active).map(x => x.id).join(',');
+    const ck = c + '|' + nk(from) + '|' + nk(to) + '|' + (S.closures || []).filter(x => x.active).map(x => x.id).join(',') + '|' + tKey();
     if (routeCache.has(ck)) return routeCache.get(ck);
     const pack = cityOf();
     if (pack) { const r = cityRoute(pack, c, from, to); routeCache.set(ck, r); if (routeCache.size > 4000) routeCache = new Map(); return r; }
@@ -191,15 +206,15 @@
     else if (!A || !B) out = [{ x: to.x, y: to.y, f: OFF, name: '' }];
     else {
       const adj = new Map(), P = new Map();
-      const link = (a, b, len, f, name) => {
+      const link = (a, b, len, f, name, b0) => {
         const ka = nk(a), kb = nk(b); P.set(ka, a); P.set(kb, b);
         if (!adj.has(ka)) adj.set(ka, []); if (!adj.has(kb)) adj.set(kb, []);
-        adj.get(ka).push({ k: kb, w: len / f, f, name }); adj.get(kb).push({ k: ka, w: len / f, f, name });
+        adj.get(ka).push({ k: kb, w: len / f, f, name, b0 }); adj.get(kb).push({ k: ka, w: len / f, f, name, b0 });
       };
-      for (const e of net.edges) if (e !== A.e && e !== B.e) link(e.a, e.b, e.len, e.f, e.name);
+      for (const e of net.edges) if (e !== A.e && e !== B.e) link(e.a, e.b, e.len, e.f, e.name, e.b0);
       const qa = { ...A.q, tag: 'A' }, qb = { ...B.q, tag: 'B' };
-      for (const [E, q] of [[A.e, A.q], [B.e, B.q]]) { link(E.a, q, dist(E.a, q), E.f, E.name); link(q, E.b, dist(q, E.b), E.f, E.name); }
-      if (A.e === B.e) link(A.q, B.q, dist(A.q, B.q), A.e.f, A.e.name);
+      for (const [E, q] of [[A.e, A.q], [B.e, B.q]]) { link(E.a, q, dist(E.a, q), E.f, E.name, E.b0); link(q, E.b, dist(q, E.b), E.f, E.name, E.b0); }
+      if (A.e === B.e) link(A.q, B.q, dist(A.q, B.q), A.e.f, A.e.name, A.e.b0);
       // Dijkstra over ~60 nodes: a plain array is fast enough
       const src = nk(qa), dst = nk(qb), D2 = new Map([[src, 0]]), prev = new Map(), done = new Set();
       for (;;) {
@@ -207,12 +222,12 @@
         for (const [k, v] of D2) if (!done.has(k) && v < du) { u = k; du = v; }
         if (u == null || u === dst) break;
         done.add(u);
-        for (const e of adj.get(u) || []) { const nd = du + e.w; if (nd < (D2.get(e.k) ?? Infinity)) { D2.set(e.k, nd); prev.set(e.k, { k: u, f: e.f, name: e.name }); } }
+        for (const e of adj.get(u) || []) { const nd = du + e.w; if (nd < (D2.get(e.k) ?? Infinity)) { D2.set(e.k, nd); prev.set(e.k, { k: u, f: e.f, name: e.name, b0: e.b0 }); } }
       }
       if (!D2.has(dst)) out = [{ x: to.x, y: to.y, f: OFF * 0.6, name: '' }];      // cut off: go cross-country, slowly
       else {
         const pts = [];
-        for (let k = dst; k !== src; k = prev.get(k).k) { const pr = prev.get(k), pt = P.get(k); pts.unshift({ x: pt.x, y: pt.y, f: pr.f, name: pr.name }); }
+        for (let k = dst; k !== src; k = prev.get(k).k) { const pr = prev.get(k), pt = P.get(k); pts.unshift({ x: pt.x, y: pt.y, f: pr.f, b: pr.b0, m: pr.b0 > 1, name: pr.name }); }
         out = [...(A.d > 1 ? [{ x: A.q.x, y: A.q.y, f: OFF, name: '' }] : []), ...pts.filter((p, n, a) => n === 0 || dist(p, a[n - 1]) > 0.5), { x: to.x, y: to.y, f: OFF, name: '' }]
           .filter((p, n, a) => n === 0 ? dist(p, from) > 0.5 : dist(p, a[n - 1]) > 0.5);
       }
@@ -260,6 +275,7 @@
       teams: sc.teams.map(t => ({ ...t, status: 'idle', target: null, path: [], trail: [[t.x, t.y]], gps: { spd: 0, hdg: 0, at: 0, src: 'sim' }, km: 0 })),
       hospitals: sc.hospitals.map((h, n) => ({ ...h, id: h.id || 'H' + (n + 1) })),
       closures: (sc.closures || []).map(c => ({ ...c, active: true })),
+      traffic: { mode: S?.traffic?.mode || hooks.traffic || 'off', live: {}, rev: 0 },
       stats: { rescued: 0, treated: 0, responses: [] },
       log: [], fired: [], radio: [], threads: [], smsFired: [], nextThread: 1,
     };
@@ -267,8 +283,9 @@
     log(`Scenario started: ${sc.name}. ${S.incidents.length} incidents reported.`, true);
   }
   function restore(saved) {
+    if (saved && saved.drill && saved.drill.base && !SCENARIOS[saved.key] && SCENARIOS[saved.drill.base]) drillScenario(saved.drill.base, saved.drill.start);
     if (!saved || saved.v !== VERSION || !SCENARIOS[saved.key] || !Array.isArray(saved.incidents)) return false;
-    S = saved; nets.clear(); routeCache = new Map(); return true;
+    S = saved; S.traffic ||= { mode: hooks.traffic || 'off', live: {}, rev: 0 }; nets.clear(); routeCache = new Map(); return true;
   }
   function say(team, text) {
     const e = { t: S.t, team: team.id, kind: team.kind, text };
@@ -435,6 +452,7 @@
     if (t.target === i.id) return;
     const prev = t.target ? inc(t.target) : null;
     t.target = i.id; t.status = 'enroute'; t.path = route(cls(t), t, i); t.live = null;
+    if (i.sent == null) i.sent = S.t;               // first dispatch, for drill reports
     const m = eta(t, i), road = mainRoad(t.path);
     log(prev ? `${t.name} redirected from ${prev.id} to ${i.id}, ETA ${m} min.` : `${t.name} dispatched to ${i.id} (${i.title}), ETA ${m} min${road ? ' via ' + road : ''}.`);
     say(t, prev ? C.radio.redirect(t, prev.id, i.id, t.id + S.t) : C.radio.dispatch(t, i, road, t.id + i.id + S.t));
@@ -513,7 +531,7 @@
   }
   function setControl(c) {
     if (c.running != null) S.running = !!c.running;
-    if (c.speed != null) S.speed = [1, 2, 4].includes(+c.speed) ? +c.speed : S.speed;
+    if (c.speed != null) S.speed = c.speed === 'real' || Math.abs(c.speed - REAL) < 1e-9 ? REAL : [1, 2, 4].includes(+c.speed) ? +c.speed : S.speed;
     if (c.auto != null && !!c.auto !== S.auto) {
       S.auto = !!c.auto;
       log(S.auto ? 'Auto-dispatch on: recommendations are approved automatically.' : 'Auto-dispatch off: coordinator approves each dispatch.');
@@ -560,17 +578,81 @@
         const src = String(i.src || '');
         p.reporter = { t: S.t, how: /alarm|sensor|gauge|feed|alert|usgs|gdacs|imd/i.test(src) ? `the ${src.toLowerCase()} has gone quiet` : /team|police|crew/i.test(src) ? `the ${src.toLowerCase()} that reported it confirmed` : 'the control room called the caller back' };
       }
-      else if (!p.reporter && th && since >= 3 && !hooks.realPublic) { th.msgs.push({ t: S.t, dir: 'in', text: C.reply.safeReply ? C.reply.safeReply(th.id, th.lang) : 'Yes we are safe now, thank you' }); th.last = S.t; p.reporter = { t: S.t, how: 'replied YES to our text' }; }
+      else if (!p.reporter && th && since >= 3 && !hooks.realPublic && !S.drill) { th.msgs.push({ t: S.t, dir: 'in', text: C.reply.safeReply ? C.reply.safeReply(th.id, th.lang) : 'Yes we are safe now, thank you' }); th.last = S.t; p.reporter = { t: S.t, how: 'replied YES to our text' }; }
       if (checks(i).every(c => c.ok)) { i.closed = S.t; log(`${i.id} closed and verified: team on site, job done, ${p.patients ? 'patients handed over, ' : ''}reporter confirmed safe.`, true); }
     }
   }
   function resolveIfDone(i) {
     if (i.status !== 'open' || needs(i).length) return;
-    i.status = 'resolved';
+    i.status = 'resolved'; i.done = S.t;
     { const p = proofOf(i), on = S.teams.filter(t => t.target === i.id && t.status === 'onsite'); p.done = { t: S.t, team: (on.length ? on.map(t => t.name) : p.crew || []).join(', ') || 'Field team', what: [HAZARD_KIND[i.type] === 'fire' && i.type !== 'medical' ? 'fire out' : i.type === 'flood' ? 'water danger over' : null, 'everyone out', p.patients ? 'injured treated' : null].filter(Boolean).join(', ') }; }
     for (const t of S.teams) if (t.target === i.id) { t.status = 'idle'; t.target = null; t.path = []; say(t, C.radio.progress(t, i, 'clear', t.id + i.id)); }
     log(`${i.id} resolved: ${i.title}. Checking before it is closed.`, true);
   }
+  // ---------- mock drill ----------
+  // A drill runs on a real city map with its real stations and hospitals but no made-up incidents: everything
+  // comes from people with real phones (texts to the test number, the responder screen, the hospital screen).
+  // The clock runs in real time (one minute a minute) and nothing answers for the public on its own.
+  const REAL = 1 / 30;     // speed at which one scenario minute takes one real minute (2 s per minute at 1x)
+  const DRILL_RE = /^\s*(?:\[?\s*(?:mock\s*)?drill\s*\]?|exercise)\s*[:.\-–—!]*\s*/i;
+  function drillScenario(base, start) {
+    const sc = SCENARIOS[base] || fail('Unknown scenario');
+    const key = 'drill:' + base;
+    SCENARIOS[key] = { ...sc, name: `Drill: ${sc.cityName || sc.name}`, start: Number.isFinite(+start) ? ((+start % 1440) + 1440) % 1440 : sc.start,
+      incidents: [], events: [], sms: [], closures: [], landmarks: sc.landmarks || [], drill: true };
+    return key;
+  }
+  function drill(o = {}) {
+    if (o.action === 'end') {
+      if (!S.drill || S.drill.ended != null) fail('No drill is running');
+      S.drill.ended = S.t; S.drill.endedAt = +o.now || Date.now();
+      log(`Drill ended after ${S.t} min. ${S.incidents.length} incident${S.incidents.length === 1 ? '' : 's'} reported, ${S.incidents.filter(i => i.closed != null).length} closed and verified.`, true);
+      S.rev++;
+      return S.drill;
+    }
+    if (o.action !== 'start') fail('action must be start or end');
+    const base = String(o.key || '').startsWith('drill:') ? String(o.key).slice(6) : String(o.key || S.key).replace(/^drill:/, '');
+    const start = o.start != null ? +o.start : null;
+    const key = drillScenario(base, start);
+    load(key);
+    S.drill = { name: str(o.name, 80) || 'Mock drill', base, start: SCENARIOS[key].start, startedAt: +o.now || Date.now(), ended: null, endedAt: null };
+    S.running = true; S.auto = false;
+    if (o.realtime !== false) S.speed = REAL;
+    log(`Drill started: ${S.drill.name}. This is an exercise. Texts to the test number, the responder screen and the hospital screen are the only inputs.`, true);
+    S.rev++;
+    return S.drill;
+  }
+  // ---------- traffic ----------
+  // mode: off, typical (time of day) or live; live speeds come from a provider or from the control room
+  function setTraffic(o = {}) {
+    const T = S.traffic;
+    if (o.mode != null) { if (!TR || !TR.MODES.includes(o.mode)) fail('Traffic mode must be off, typical or live'); T.mode = o.mode; }
+    if (o.live && typeof o.live === 'object') {      // a feed: { "Road name": ratio of current to free-flow speed }
+      for (const [k, v] of Object.entries(T.live)) if (v.src === (o.src || 'feed')) delete T.live[k];   // a new reading replaces the old one
+      for (const [k, v] of Object.entries(o.live)) { const r = Number(v && v.ratio != null ? v.ratio : v); if (k && Number.isFinite(r)) T.live[String(k).slice(0, 120)] = { ratio: clamp(r, 0.05, 1), src: o.src || 'feed', t: S.t }; }
+    }
+    if (o.road) {                                    // the control room reports a jam on one road, or clears it
+      o.road = String(o.road).slice(0, 120);
+      const r = Number(o.ratio);
+      if (o.clear || !Number.isFinite(r)) delete T.live[o.road];
+      else { T.live[o.road] = { ratio: clamp(r, 0.05, 1), src: 'control room', t: S.t }; if (T.mode === 'off') T.mode = 'live'; }
+      log(o.clear ? `Traffic cleared on ${o.road}.` : `Heavy traffic reported on ${o.road}.`, true);
+    }
+    T.rev++; routeCache = new Map(); nets.clear();
+    rerouteFaster();
+    return T;
+  }
+  // the road a team is already on is re-priced for the traffic now (a copy: cached routes are shared)
+  const reprice = path => path.map(p => p.b == null ? p : { ...p, f: p.b * tFac(p.m, p.name) });
+  // teams on the way switch to a route that is now at least half a minute quicker
+  function rerouteFaster() {
+    for (const t of S.teams) {
+      if (t.status !== 'enroute' || t.live || !t.path) continue;
+      const i = inc(t.target), np = route(cls(t), t, i), cur = reprice(t.path);
+      t.path = travel(t.kind, t, np) < travel(t.kind, t, cur) - 0.5 ? np : cur;
+    }
+  }
+
   // ---------- road closures ----------
   function setClosure(c, on, note) {
     let cl = S.closures.find(x => x.id === c.id);
@@ -618,7 +700,14 @@
   function notify(i, make, tag) {
     for (const th of S.threads) if (th.incident === i.id && !th.told.includes(tag)) { th.told.push(tag); out(th, make(th)); }
   }
+  // each text remembers what it became (an incident, an update, a question back), for the drill report
   function sms(input) {
+    const r = smsIn(input), th = S.threads.find(x => x.id === r.thread);
+    const m = th && [...th.msgs].reverse().find(x => x.dir === 'in');
+    if (m) { m.inc = r.incident || null; m.act = r.action; m.lang = th.lang || 'en'; }
+    return r;
+  }
+  function smsIn(input) {
     const from = normPhone(input.from), text = str(input.text ?? input.body, 480) || fail('Message is empty');
     let th = S.threads.find(x => x.from === from);
     if (!th) { th = { id: 'M' + S.nextThread++, from, name: str(input.name, 40) || '', msgs: [], incident: null, pending: null, told: [], last: S.t }; S.threads.unshift(th); }
@@ -649,7 +738,7 @@
     }
     if (C.isThanks(text)) { out(th, C.reply.thanks(th, seed)); return { thread: th.id, incident: th.incident, action: 'thanks' }; }
 
-    const pack = cityOf(), p = C.parse(text, sc, pack && KIT ? KIT.streets(pack) : ST);
+    const pack = cityOf(), p = C.parse(S.drill ? text.replace(DRILL_RE, '') : text, sc, pack && KIT ? KIT.streets(pack) : ST);
     if (input.loc && Number.isFinite(+input.loc.x) && Number.isFinite(+input.loc.y)) p.place = describe({ x: clamp(+input.loc.x, 0, 1000), y: clamp(+input.loc.y, 0, 600) });
 
     // more news about an incident this person already reported
@@ -741,8 +830,11 @@
     if (!t.path.length) arrive(t, inc(t.target));
   }
   function step() {
+    const tk0 = tKey();
     S.t++; S.rev++;
     routeCache = new Map();
+    // a new hour of the day: traffic changes, so teams on the way drive on at the new speeds
+    if (tKey() !== tk0) { nets.clear(); rerouteFaster(); }
     const sc = SCENARIOS[S.key];
     sc.events.forEach((e, n) => {
       if (e.t !== S.t || S.fired.includes(n)) return;
@@ -818,7 +910,8 @@
     }));
     const resp = S.stats.responses;
     return {
-      rev: S.rev, key: S.key, t: S.t, clock: fmtClock(sc.start + S.t), running: S.running, speed: S.speed, auto: S.auto,
+      rev: S.rev, key: S.key, t: S.t, clock: fmtClock(sc.start + S.t),
+      traffic: { mode: S.traffic?.mode || 'off', label: TR ? TR.label(S.traffic, sc.start + S.t) : '', live: Object.entries(S.traffic?.live || {}).map(([road, v]) => ({ road, ratio: v.ratio, src: v.src })) }, running: S.running, speed: S.speed, realtime: Math.abs(S.speed - REAL) < 1e-9, auto: S.auto, drill: S.drill ? { ...S.drill } : null,
       scenario: { name: sc.name, start: sc.start, river: !!sc.river, landmarks: sc.landmarks, city: sc.city || null, cityName: sc.cityName || null, country: sc.country || null, kind: sc.kind || null }, streets: sc.city ? null : ST,
       incidents: S.incidents.map(i => ({
         id: i.id, title: i.title, type: i.type, typeLabel: TYPE_LABEL[i.type], x: i.x, y: i.y, status: i.status, patients: i.proof ? i.proof.patients : 0,
@@ -828,6 +921,7 @@
         needs: needs(i), unmet: unmet(i), factors: factors(i).map(f => ({ label: f.label, pts: Math.round(f.pts) })),
         assigned: assigned(i).map(t => ({ id: t.id, name: t.name, status: t.status, eta: eta(t, i) })),
         heard: i.heard || [i.src], closed: i.closed != null, closedAt: i.closed != null ? fmtClock(sc.start + i.closed) : null,
+        times: { reported: i.reported, sent: i.sent ?? null, arrived: i.firstHelp, done: i.done ?? null, closed: i.closed ?? null },
         checks: checks(i).map(c => ({ k: c.k, ok: c.ok, text: c.text, at: c.t != null ? fmtClock(sc.start + c.t) : null })),
       })),
       teams: S.teams.map(t => ({
@@ -858,7 +952,7 @@
 
   return {
     load, restore, step, report, dispatch, dispatchAll, teamStatus, updateIncident, setControl, view,
-    sms, smsReply, teamLocation, setClosure, hospitalBeds, handover,
+    sms, smsReply, teamLocation, setClosure, hospitalBeds, handover, setTraffic, drill,
     etaOf: (teamId, incId) => eta(team(teamId), inc(incId)),
     route: (teamId, incId) => { const t = team(teamId), i = inc(incId); return route(cls(t), t, i).map(p => ({ x: p.x, y: p.y, name: p.name })); },
     get state() { return S; },

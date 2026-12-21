@@ -60,14 +60,14 @@
     if (streets && streets.named) {
       // a real city: every named street, plus hospitals, stations, colleges, temples and other known places
       const generic = /^(main|old|new|link|service|internal|station|market|ring|cross|first|second|third)$/;
-      const strip = n => n.replace(/\s+(road|rd\.?|marg|path|street|st\.?|lane|sadak|galli|gali|chowk|sokağı|sokak|caddesi|bulvarı|avenue)$/i, '').trim();
+      const strip = n => n.replace(/\s+(road|rd\.?|marg|path|street|st\.?|lane|sadak|galli|gali|chowk|sokağı|sokak|caddesi|bulvarı|avenue|salai|sarani|high road|rasta)$/i, '').trim();
       for (const st of streets.named) {
         const k = st.name.toLowerCase().replace(/[.]/g, ''), short = strip(k);
         const keys = [k]; if (short !== k && short.length >= 5 && !generic.test(short)) keys.push(short);
-        // "Lokmanya Tilak Road" is also just "Tilak Road"
-        const ws = k.split(/\s+/); if (ws.length >= 3 && short !== k && ws[ws.length - 2].length >= 4) keys.push(ws.slice(-2).join(' '));
-        // people say "road" for a marg or a path, and the other way round
-        for (const x of [...keys]) { const m = x.match(/^(.*) (road|marg|path)$/); if (m && m[1].length >= 4) for (const w of ['road', 'marg', 'path']) if (w !== m[2]) keys.push(m[1] + ' ' + w); }
+        // "Lokmanya Tilak Road" is also just "Tilak Road" (but "Egmore High Road" is not just "High Road")
+        const ws = k.split(/\s+/); if (ws.length >= 3 && short !== k && ws[ws.length - 2].length >= 4 && !/^(high|main|cross|link|new|old|ring|station|service)$/.test(ws[ws.length - 2])) keys.push(ws.slice(-2).join(' '));
+        // people say "road" for a marg, a path, a salai (Tamil) or a sarani (Bengali), and the other way round
+        for (const x of [...keys]) { const m = x.match(/^(.*) (road|marg|path|salai|sarani)$/); if (m && m[1].length >= 4) for (const w of ['road', 'marg', 'path']) if (w !== m[2]) keys.push(m[1] + ' ' + w); }
         P.push({ label: st.name, keys, street: true, x: st.x, y: st.y, pts: st.pts, area: { x: st.x - 45, y: st.y - 45, w: 90, h: 90 }, prec: 'street' });
       }
       for (const pl of streets.places || []) {
@@ -86,7 +86,7 @@
   function locate(t, sc, streets, loose) {
     const P = places(sc, streets);
     // a message first written in Devanagari is matched loosely, by consonants: "lakshmi rod" finds Laxmi Road
-    const sk = s => ' ' + s.split(/\s+/).map(L.skel).filter(Boolean).join(' ') + ' ', tsk = loose && L ? sk(t) : '';
+    const sk = s => ' ' + s.split(/\s+/).map(w => L.skel(w, loose)).filter(Boolean).join(' ') + ' ', tsk = loose && L ? sk(t) : '';
     const test = (p, s) => { p.hit = p.keys.filter(k => new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(s) || (loose && L && sk(k).length >= 6 && tsk.includes(sk(k)))).sort((a, b) => b.length - a.length)[0]; return !!p.hit; };
     // a street's own name is not a landmark: "Market Road" is not the old market
     const rest = P.filter(p => p.street).reduce((s, p) => s.split(p.keys[0]).join(' '), t);
@@ -169,7 +169,7 @@
     const base = { fire: 60, trapped: 50, collapse: 52, flood: 55, accident: 28, medical: 0 }[type] ?? 40;
     const hazard = type === 'medical' ? 0 : Math.min(95, base + (worse ? 10 : 0) + (/\b(everywhere|whole|huge|massive|big|bahut)\b/.test(t) ? 8 : 0) - (CALM.test(t) ? 25 : 0));
     const floor = t.match(/\b(\d{1,2})(?:st|nd|rd|th)? ?(?:floor|flr|mala|manzil)\b/);
-    const loc = locate(t, sc, streets, lang !== 'en');
+    const loc = locate(t, sc, streets, lang !== 'en' && lang);
     const kids = /\b(kids?|children|child|bacche|bachhe|baby|students?)\b/.test(t), elderly = /\b(old|elderly|grand(?:mother|father)|mother in law|senior|budhe|dadi|nani)\b/.test(t);
     const update = /\b(still|now|again|update|more|another|getting|stopped)\b/.test(t);
     const self = /\b(we|we're|were|us|our|me|i'm|im|i am|my|mine)\b/.test(t) && !/\b(my neighbou?rs?)\b/.test(t);

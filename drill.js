@@ -14,6 +14,7 @@
     chennai: { lang: 'ta', text: 'DRILL. {S} அருகே கட்டிடம் இடிந்து விழுந்தது, 4 பேர் சிக்கியுள்ளனர்', type: 'collapse', people: 4 },
     kolkata: { lang: 'bn', text: 'DRILL. {S} এ বাড়ি ভেঙে পড়েছে, 4 জন আটকে আছে', type: 'collapse', people: 4 },
     hyderabad: { lang: 'te', text: 'DRILL. {S} దగ్గర భవనం కూలిపోయింది, 4 మంది చిక్కుకున్నారు', type: 'collapse', people: 4 },
+    bengaluru: { lang: 'en', text: 'DRILL. Building collapsed near {S}, 4 people trapped inside', type: 'collapse', people: 4 },
     kathmandu: { lang: 'en', text: 'DRILL. Old house collapsed on {S}, 4 people stuck inside', type: 'collapse', people: 4 },
     istanbul: { lang: 'en', text: 'DRILL. Building collapsed on {S}, 4 people trapped', type: 'collapse', people: 4 },
   };
@@ -39,7 +40,7 @@
     return out;
   }
   // the script for one city
-  const INDIA = new Set(['pune', 'mumbai', 'delhi', 'chennai', 'kolkata', 'hyderabad']);
+  const INDIA = new Set(['pune', 'mumbai', 'delhi', 'bengaluru', 'chennai', 'kolkata', 'hyderabad']);
   const ENGLISH = { 2: 'DRILL. Accident on {S2}, 3 people hurt', 7: 'DRILL. A man fainted on {S4}, not responding' };
   function plan(cityKey, streets) {
     const S = pickStreets(streets, 6), fill = t => t.replace(/\{S(\d)?\}/g, (_, k) => S[(+k || 4) - 1] || S[0]);
@@ -109,5 +110,65 @@
     L.push('', '## For the debrief', '', '- What went well?', '- What was slow, and why (phone signal, typing, reading the screen, deciding)?', '- Did any text get read wrongly? What did the sender actually mean?', '- Did every incident get closed for the right reason?', '- What will we change before the next drill?', '');
     return L.join('\n');
   }
-  return { LOCAL, SCRIPT, pickStreets, plan, report, markdown, norm };
+  // ---------- the practice drill on the website: pick a city, tap a spot, pick what happens ----------
+  // Each choice becomes a pretend text message from a pretend phone, with the phone's location, so the drill
+  // goes through the same steps as a real emergency: read the text, put a pin, pick a team, drive, hospital, check.
+  const KINDS = [
+    { k: 'fire', icon: '🔥', label: 'Fire', text: 'DRILL. Fire in a building near {S}, 3 people trapped inside', want: ['fire', 'trapped'], team: 'fire engine' },
+    { k: 'flood', icon: '🌊', label: 'Flood', text: 'DRILL. Flood water rising near {S}, 5 people stuck on a roof, need a boat', want: ['flood'], team: 'rescue boat' },
+    { k: 'collapse', icon: '🏚️', label: 'Building fell', text: 'DRILL. Building collapsed near {S}, 4 people trapped', want: ['collapse', 'trapped'], team: 'rescue squad' },
+    { k: 'accident', icon: '🚗', label: 'Road accident', text: 'DRILL. Car accident near {S}, 2 people hurt', want: ['accident'], team: 'ambulance' },
+    { k: 'medical', icon: '🚑', label: 'Someone fainted', text: 'DRILL. A man fainted near {S}, he is not responding', want: ['medical'], team: 'ambulance' },
+  ];
+  // the named street closest to a point on the map (map units), and how far it is
+  function nearestStreet(streets, p) {
+    let best = null, bd = Infinity;
+    for (const s of (streets && streets.named) || []) {
+      const P = s.pts || [];
+      for (let k = 0; k + 3 < P.length; k += 2) {
+        const ax = P[k], ay = P[k + 1], bx = P[k + 2], by = P[k + 3], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
+        const d = Math.hypot(ax + u * dx - p.x, ay + u * dy - p.y);
+        if (d < bd || (d < bd + 8 && best && s.cls < best.cls && !/^\d/.test(s.name))) { bd = d; best = s; }
+      }
+    }
+    return best ? { name: best.name, d: Math.round(bd) } : null;
+  }
+  function textFor(kind, street) { const K = KINDS.find(x => x.k === kind) || KINDS[0]; return K.text.replace('{S}', street || 'the main road'); }
+
+  // The story of one practice emergency, step by step, in words a ten-year-old can follow.
+  // view: engine.view(); incId: its incident (null until the text is read); threadId: the pretend phone's thread
+  function story(view, incId, threadId) {
+    const V = view, i = incId && V.incidents.find(x => x.id === incId), th = threadId && (V.threads || []).find(x => x.id === threadId);
+    const ins = th ? th.msgs.filter(m => m.dir === 'in') : [], outs = th ? th.msgs.filter(m => m.dir === 'out') : [];
+    const teams = i ? V.teams.filter(t => t.target === i.id) : [], rec = i && (V.recs || []).find(r => r.incident === i.id && r.type !== 'gap');
+    const chk = k => i && (i.checks || []).find(c => c.k === k);
+    const arrived = !!(chk('arrived') && chk('arrived').ok), done = !!(chk('done') && chk('done').ok), closed = !!(i && i.closed);
+    const sent = !!(i && (teams.length || arrived)), hosp = chk('hospital'), patients = i ? i.patients || 0 : 0;
+    const steps = [
+      { k: 'text', icon: '📱', title: 'Someone sends a text', ok: ins.length > 0,
+        say: 'A person who sees the emergency texts RescueSync, just like texting a friend. Their phone also shares where they are.' },
+      { k: 'read', icon: '🧠', title: 'RescueSync reads it', ok: !!i,
+        say: 'The computer reads the words and works out what happened, where, and how many people need help. It understands 7 languages.' },
+      { k: 'pin', icon: '📍', title: 'A pin goes on the map', ok: !!i,
+        say: 'Now everyone in the control room can see the emergency. The number on the pin shows how urgent it is: bigger means help first.' },
+      { k: 'team', icon: '🚒', title: 'It picks the best team', ok: sent, wait: !!(i && !sent && rec),
+        say: 'RescueSync looks at every free team and picks the right kind of team that can get there fastest. A person says yes before it goes.' },
+      { k: 'drive', icon: '🛣️', title: 'The team drives there', ok: arrived, wait: sent && !arrived,
+        say: 'The team follows real roads of this city. GPS shows where the team is every minute, and RescueSync tells the person help is coming.' },
+      { k: 'help', icon: '🧯', title: 'The team helps', ok: done, wait: arrived && !done,
+        say: patients ? 'The team rescues the people. Anyone hurt goes to the nearest hospital with a free bed, and the hospital says when they arrive.' : 'The team puts things right and gets everyone out safely. Anyone hurt goes to a hospital with a free bed.' },
+      { k: 'safe', icon: '✅', title: 'Everyone checks it is over', ok: closed, wait: done && !closed,
+        say: 'It is only finished when four things agree: the team got there, the team says it is done, the hospital has the patients, and the person who texted says they are safe.' },
+    ];
+    const cur = steps.findIndex(s => !s.ok);
+    return {
+      steps, current: cur < 0 ? steps.length : cur, incident: i || null, rec: rec || null, teams,
+      askedSafe: !!(i && done && !closed && outs.length && !(chk('reporter') || {}).ok && (chk('reporter') || {}).text && /Asked/.test(chk('reporter').text)),
+      waitingHospital: !!(hosp && !hosp.ok && done), asked: th ? th.pending || !!(ins.length && !i) : false,
+      times: i ? { reported: i.times.reported, sent: i.times.sent, arrived: i.times.arrived, done: i.times.done, closed: i.times.closed } : null,
+      replies: outs.map(m => m.text),
+    };
+  }
+  return { LOCAL, SCRIPT, pickStreets, plan, report, markdown, norm, KINDS, nearestStreet, textFor, story };
 });

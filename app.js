@@ -26,12 +26,12 @@ const PAGES = [
   { id: 'messages', name: 'Texts', desc: 'Messages from the public, read automatically', sim: true, ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' },
   { id: 'incidents', name: 'Incidents', desc: 'Every emergency, and report a new one', sim: true, ic: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' },
   { id: 'teams', name: 'Teams', desc: 'Rescue teams, ambulances and beds', sim: true, ic: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>' },
-  { id: 'scenarios', name: 'Scenarios', desc: 'Fire, earthquake and flood in 8 real cities', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
+  { id: 'scenarios', name: 'Scenarios', desc: 'Fire, earthquake and flood in 9 real cities', ic: '<path d="M4 20h16"/><path d="M6 20V9l5-4 5 4v11"/><path d="M14 3c2 2 3 4 1 6"/>' },
   { id: 'activity', name: 'Activity', desc: 'Chart and situation log', sim: true, ic: '<path d="M3 12h4l3-8 4 16 3-8h4"/>' },
   { id: 'how', name: 'How it works', desc: 'Priority score and team matching', ic: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>' },
   { id: 'race', name: 'Race', desc: 'RescueSync against a rival, or against you', ic: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>' },
   { id: 'results', name: 'Results', desc: 'Six ways of sending help, compared', ic: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>' },
-  { id: 'drill', name: 'Mock drill', desc: 'Practise with real phones: script, timer and report', ic: '<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/>' },
+  { id: 'drill', name: 'Mock drill', desc: 'Pick a city, tap a spot, watch the rescue step by step', ic: '<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/>' },
   { id: 'downloads', name: 'Downloads', desc: 'Install the app, reports and data files', ic: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>' },
   { id: 'about', name: 'About', desc: 'The team, the problem and future scope', ic: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>' },
 ];
@@ -90,7 +90,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); clos
 
 // ---------- theme ----------
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-function syncThemeBtn() { $('themeBtn').setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode'); document.documentElement.dataset.theme = isDark() ? 'dark' : 'light'; }
+function syncThemeBtn() { $('themeBtn').setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode'); document.documentElement.dataset.theme = isDark() ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#16141f' : '#fbf9f5'; }
 $('themeBtn').addEventListener('click', () => {
   const t = isDark() ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
@@ -124,7 +124,7 @@ function toast(msg, opt = {}) {
 
 // ---------- real cities: loaded on demand from cities/<key>.js (OpenStreetMap / Overture Maps) ----------
 const DATA = { STREETS, KINDS, HAZARD_KIND, TYPE_LABEL, SCENARIOS, COMMS: RSComms, CITIES: {} };
-const CITY_ORDER = ['pune', 'mumbai', 'delhi', 'chennai', 'kolkata', 'hyderabad', 'kathmandu', 'istanbul'];
+const CITY_ORDER = ['pune', 'mumbai', 'delhi', 'bengaluru', 'chennai', 'kolkata', 'hyderabad', 'kathmandu', 'istanbul'];
 const CITY_LIST = (self.RS_CITY_LIST || []).slice().sort((a, b) => (CITY_ORDER.indexOf(a.key) + 1 || 99) - (CITY_ORDER.indexOf(b.key) + 1 || 99));
 const cityLoads = {};
 const cityOfKey = key => SCENARIOS[key]?.city || (/^(?:drill:)?([a-z]+)-(fire|quake|flood)$/.exec(key) || [])[1] || null;
@@ -681,22 +681,54 @@ function reportHtml() {
 }
 function download(key) {
   if (!V) return;
-  const f = FILES[key], text = f.build(), name = `rescuesync-${key}-${V.key}-${stamp()}.${f.ext}`;
-  try {
-    const url = URL.createObjectURL(new Blob([text], { type: f.type + ';charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    $('copyBox').hidden = true;
-    toast(`Saved ${name}`, { always: true });
-  } catch (e) { showCopy(text); }
+  const f = FILES[key];
+  saveFile(`rescuesync-${key}-${V.key}-${stamp()}.${f.ext}`, f.build(), f.type);
 }
-function showCopy(text) { $('copyText').value = text; $('copyBox').hidden = false; if (view !== 'downloads') go('downloads'); $('copyBox').scrollIntoView({ block: 'nearest' }); }
+// Saving a file. Inside a sandboxed frame (a shared Claude artifact, an embed) browsers silently block downloads,
+// so there the file opens in a window instead, with Copy and Open in a new tab.
+const framed = (() => { try { return self !== top; } catch (e) { return true; } })();
+let fileNow = null;
+function saveFile(name, text, type = 'text/plain') {
+  fileNow = { name, text, type: type + (/charset/.test(type) ? '' : ';charset=utf-8') };
+  if (!framed) {
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: fileNow.type }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast(`Saved ${name}`, { always: true });
+      return;
+    } catch (e) { /* fall through to the window */ }
+  }
+  $('fileName').textContent = name;
+  $('fileSize').textContent = `${text.length < 2048 ? text.length + ' characters' : Math.round(text.length / 1024) + ' KB'}`;
+  $('fileText').value = text;
+  $('fileNote').textContent = framed ? 'Downloads are blocked inside this embedded page. Copy the text into a new file with this name, open it in a new tab, or open the full website to download.' : 'This browser could not save the file. Copy the text into a new file with this name.';
+  $('fileDlg').showModal();
+}
+function showCopy(text) { saveFile('rescuesync.txt', text); }
+$('fileCopy').addEventListener('click', async () => {
+  const t = $('fileText');
+  try { await navigator.clipboard.writeText(fileNow.text); }
+  catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); } catch (e2) {} }
+  $('fileCopy').textContent = 'Copied ✓'; setTimeout(() => { $('fileCopy').textContent = 'Copy all'; }, 1800);
+});
+$('fileOpen').addEventListener('click', () => {
+  const html = /html/.test(fileNow.type), url = URL.createObjectURL(new Blob([fileNow.text], { type: html ? fileNow.type : 'text/plain;charset=utf-8' }));
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) toast('This page may not open new tabs. Use Copy all instead.', { always: true });
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+$('fileTry').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([fileNow.text], { type: fileNow.type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: fileNow.name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
 $('dlList').innerHTML = Object.entries(FILES).map(([k, f]) => `<div class="dlc"><span class="fi">${f.fi}</span><b>${f.name}</b><p>${f.desc}</p><div class="acts"><button type="button" class="primary" data-dl="${k}">Download</button><button type="button" data-copy="${k}">Show to copy</button></div></div>`).join('')
   + `<div class="dlc"><span class="fi">ZIP</span><b>Source code</b><p>The full project: website, server, engine, tests and the experiment. Run it with Node.js 22 and <code>npm start</code>.</p><div class="acts"><a class="btn primary" href="https://github.com/ChinmayKappe/rescuesync/archive/refs/heads/main.zip">Download ZIP</a><a class="btn" href="https://github.com/ChinmayKappe/rescuesync">GitHub</a></div></div>`;
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-dl]'); if (d) download(d.dataset.dl);
-  const c = e.target.closest('[data-copy]'); if (c && V) showCopy(FILES[c.dataset.copy].build());
+  const c = e.target.closest('[data-copy]'); if (c && V) { const f = FILES[c.dataset.copy]; saveFile(`rescuesync-${c.dataset.copy}-${V.key}-${stamp()}.${f.ext}`, f.build(), f.type); }
 });
 
 // install as an app (Progressive Web App)
@@ -740,7 +772,7 @@ window.RSApp = {
   runScenario(key) { sel = null; act('scenario', { key }).then(() => go('command')); },
   refreshWatch() { watchKey = ''; if (V && view === 'command') renderWatch(); },
   // for the drill and study pages
-  get V() { return V; }, get mode() { return mode; }, act, loadCity, DATA, CITY_LIST, esc, toast, showCopy, go,
+  get V() { return V; }, get mode() { return mode; }, act, loadCity, DATA, CITY_LIST, esc, toast, showCopy, saveFile, framed, go,
 };
 
 // the two questions, answered on the home page with the live simulation's numbers

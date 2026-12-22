@@ -598,7 +598,10 @@
   function drillScenario(base, start) {
     const sc = SCENARIOS[base] || fail('Unknown scenario');
     const key = 'drill:' + base;
-    SCENARIOS[key] = { ...sc, name: `Drill: ${sc.cityName || sc.name}`, start: Number.isFinite(+start) ? ((+start % 1440) + 1440) % 1440 : sc.start,
+    // a drill can be any kind of emergency, so a city drill gets the city's boats too (the fire set has none)
+    const flood = sc.city && SCENARIOS[sc.city + '-flood'], have = new Set(sc.teams.map(t => t.id));
+    const teams = sc.teams.concat(flood && !sc.teams.some(t => t.kind === 'boat') ? flood.teams.filter(t => t.kind === 'boat' && !have.has(t.id)).slice(0, 2) : []);
+    SCENARIOS[key] = { ...sc, teams, name: `Drill: ${sc.cityName || sc.name}`, start: Number.isFinite(+start) ? ((+start % 1440) + 1440) % 1440 : sc.start,
       incidents: [], events: [], sms: [], closures: [], landmarks: sc.landmarks || [], drill: true };
     return key;
   }
@@ -695,7 +698,8 @@
 
   // ---------- text messages from the public ----------
   const normPhone = v => { const d = String(v ?? '').replace(/[^\d+]/g, '').slice(0, 16); return d.length >= 6 ? d : fail('Phone number is missing or too short'); };
-  function out(th, text, by) { th.msgs.push({ t: S.t, dir: 'out', text, ...(by ? { by } : {}) }); th.last = S.t; hooks.onSms?.({ to: th.from, text }, S); }
+  // during a drill every text we send is marked as practice, like the texts that come in
+  function out(th, text, by) { if (S.drill && S.drill.ended == null && !/^\s*drill\b/i.test(text)) text = 'DRILL. ' + text; th.msgs.push({ t: S.t, dir: 'out', text, ...(by ? { by } : {}) }); th.last = S.t; hooks.onSms?.({ to: th.from, text }, S); }
   // send a follow-up to everyone who texted about an incident, once per kind of update
   function notify(i, make, tag) {
     for (const th of S.threads) if (th.incident === i.id && !th.told.includes(tag)) { th.told.push(tag); out(th, make(th)); }

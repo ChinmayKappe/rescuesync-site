@@ -3,7 +3,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   if (!$('view-drill') || !self.RSDrill || !self.RSApp) return;
-  const D = self.RSDrill, A = self.RSApp, { act, loadCity, DATA, CITY_LIST, esc, toast, showCopy } = A;
+  const D = self.RSDrill, A = self.RSApp, { act, loadCity, DATA, CITY_LIST, esc, toast } = A;
   let V = null;
   const LANG = { en: 'English', hi: 'Hindi', mr: 'Marathi', gu: 'Gujarati', ta: 'Tamil', bn: 'Bengali', te: 'Telugu' };
   const phoneNo = p => '+9190000000' + String(p).replace(/\D/g, '').padStart(2, '0');   // made-up test numbers for Play
@@ -51,6 +51,7 @@
   async function update(v) {
     if (!v) return;
     V = v;
+    if (self.RSDrillKid) self.RSDrillKid.update(v);
     const city = drillCity() || $('drillCity').value || 'pune';
     if (drillCity() && document.activeElement !== $('drillCity')) $('drillCity').value = city;
     await planFor(city);
@@ -59,7 +60,7 @@
     $('drillStart').hidden = run; $('drillEnd').hidden = !run;
     $('drillStatus').textContent = !v.drill ? 'No drill running. Starting one clears the current scenario.'
       : run ? `${v.drill.name} is running: minute ${v.t}${v.realtime ? ' (real time)' : ' (simulation speed)'}. The command centre shows a DRILL badge.`
-      : `${v.drill.name} ended after ${v.drill.ended} min. Download the report below.`;
+      : `${v.drill.name} ended after ${v.drill.ended} min. Get the report below.`;
     $('drillReport').disabled = !R;
     if (key === last) return;
     last = key;
@@ -89,13 +90,7 @@
   $('drillPrint').addEventListener('click', () => window.print());
   $('drillReport').addEventListener('click', () => {
     if (!V || !V.drill) return;
-    const text = D.markdown(D.report(V, script)), name = `drill-report-${scriptCity}-${new Date().toISOString().slice(0, 10)}.md`;
-    try {
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-      toast(`Saved ${name}`, { always: true });
-    } catch { showCopy(text); }
+    A.saveFile(`drill-report-${scriptCity}-${new Date().toISOString().slice(0, 10)}.md`, D.markdown(D.report(V, script)), 'text/markdown');
   });
   self.RSDrillUI = { update };
 })();

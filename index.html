@@ -76,6 +76,15 @@
   </div>
 </div>
 
+<dialog id="fileDlg" class="file-dlg" aria-labelledby="fileTitle">
+  <form method="dialog">
+    <h2 id="fileTitle">Your file</h2>
+    <p class="file-name"><span aria-hidden="true">📄</span> <b id="fileName"></b> <span class="muted" id="fileSize"></span></p>
+    <p class="muted" id="fileNote"></p>
+    <textarea id="fileText" readonly rows="12" aria-label="File content" spellcheck="false"></textarea>
+    <div class="acts"><button type="button" class="primary" id="fileCopy">Copy all</button><button type="button" id="fileOpen">Open in a new tab</button><button type="button" id="fileTry">Try to download</button><button value="close">Close</button></div>
+  </form>
+</dialog>
 <dialog id="jamDlg" class="jam-dlg" aria-labelledby="jamTitle">
   <form method="dialog">
     <h2 id="jamTitle">Heavy traffic on a road</h2>
@@ -272,7 +281,7 @@
         </div>
       </div>
       <div class="rw-stats">
-        <div><b>8</b><span>real cities</span><small>Pune · Mumbai · Delhi · Chennai · Kolkata · Hyderabad · Kathmandu · Istanbul</small></div>
+        <div><b>9</b><span>real cities</span><small>Pune · Mumbai · Delhi · Bengaluru · Chennai · Kolkata · Hyderabad · Kathmandu · Istanbul</small></div>
         <div><b>3</b><span>countries</span><small>India · Nepal · Türkiye</small></div>
         <div><b>7</b><span>languages</span><small>English · हिन्दी · मराठी · ગુજરાતી · தமிழ் · বাংলা · తెలుగు</small></div>
         <div><b>4</b><span>roles</span><small>coordinator · crew · hospital · viewer</small></div>
@@ -511,9 +520,9 @@
 <!-- ================= SCENARIOS ================= -->
 <section data-view="scenarios" id="view-scenarios" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">A fire, an earthquake and a flood, each with a scripted timeline of new reports and changes, on the real streets of eight cities or in a practice town. Pick one to run it in the command centre.</p></div></div>
+    <div class="ph"><div><h1>Scenarios</h1><p class="sec-lede">A fire, an earthquake and a flood, each with a scripted timeline of new reports and changes, on the real streets of nine cities or in a practice town. Pick one to run it in the command centre.</p></div></div>
     <div class="ph2"><h2 class="sec2">Real cities, real streets</h2></div>
-    <p class="sec-lede">The same three emergencies on the real road map of eight cities in three countries. Teams start from real fire and police stations, ambulances go to real hospitals, and routes follow the real streets, bridges and flyovers.</p>
+    <p class="sec-lede">The same three emergencies on the real road map of nine cities in three countries. Teams start from real fire and police stations, ambulances go to real hospitals, and routes follow the real streets, bridges and flyovers.</p>
     <div class="cities" id="cityCards"></div>
     <div class="ph2"><h2 class="sec2">Practice town</h2></div>
     <p class="sec-lede">A simple made-up town, for learning how the screens work.</p>
@@ -782,13 +791,66 @@
 <!-- ================= DOWNLOADS ================= -->
 <section data-view="drill" id="view-drill" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Mock drill</h1><p class="sec-lede">Practise with a real safety team and real phones. RescueSync gives you the script, keeps the time and writes the report. People run the drill: nothing here is a real emergency.</p></div></div>
-    <ol class="drill-steps">
-      <li><b>1. Plan</b><span>Pick a city map and print the script of test texts.</span></li>
-      <li><b>2. Phones</b><span>Volunteers send the texts. Crews open the responder screen. A hospital desk opens its screen.</span></li>
-      <li><b>3. Run</b><span>Start the drill. The clock runs in real time. The coordinator works the command centre.</span></li>
-      <li><b>4. Debrief</b><span>End the drill and download the report: times, texts and what went wrong.</span></li>
+    <div class="ph"><div><h1>Mock drill</h1><p class="sec-lede">Practise an emergency, just like a fire drill at school. Pick a city, tap a spot on its map and choose what happens. Then watch, step by step, how RescueSync gets help there. Nothing here is real.</p></div></div>
+    <ol class="kd-steps" id="kdSteps" aria-label="The four steps">
+      <li data-s="1"><i aria-hidden="true">🗺️</i><b>Pick a city</b><span>Tap a city on the map</span></li>
+      <li data-s="2"><i aria-hidden="true">📍</i><b>Tap a spot</b><span>Where does it happen?</span></li>
+      <li data-s="3"><i aria-hidden="true">🔥</i><b>Pick what happens</b><span>Fire, flood, accident…</span></li>
+      <li data-s="4"><i aria-hidden="true">🚒</i><b>Watch the help</b><span>Each step is explained</span></li>
     </ol>
+    <div class="kd-stage" id="kdStage">
+      <div class="kd-pick" id="kdPick">
+        <div class="kd-india">
+          <svg id="kdIndia" role="img" aria-label="Map of India with the cities you can pick"></svg>
+          <p class="kd-tip" id="kdTip">👆 Tap a red dot to go to that city</p>
+        </div>
+        <div class="kd-list">
+          <h2>Cities with real street maps</h2>
+          <div class="kd-cities" id="kdCities"></div>
+          <h3>Outside India</h3>
+          <div class="kd-cities" id="kdAbroad"></div>
+          <p class="muted">Every city map has its real roads, hospitals and fire stations. The emergencies are pretend.</p>
+        </div>
+      </div>
+      <div class="kd-city" id="kdCity" hidden>
+        <div class="kd-bar">
+          <button type="button" id="kdBack">← All cities</button>
+          <b id="kdCityName"></b>
+          <span class="kd-clock" id="kdClock" title="Drill clock"></span>
+          <span class="kd-sp"><button type="button" id="kdPause">⏸ Pause</button><button type="button" id="kdSpeed" aria-pressed="false">🐇 Faster</button></span>
+        </div>
+        <div class="kd-main">
+          <div class="kd-mapbox" id="kdMapBox">
+            <svg id="kdMap" viewBox="0 0 1000 600" role="img" aria-label="Live street map of the city"></svg>
+            <div class="kd-hint" id="kdHint">📍 Tap the map to add a pretend emergency</div>
+            <div class="kd-kinds" id="kdKinds" hidden role="dialog" aria-label="What happens here?">
+              <p><b>What happens here?</b> <span class="muted" id="kdWhere"></span></p>
+              <div class="kd-kbtns" id="kdKbtns"></div>
+              <button type="button" class="kd-x" id="kdKclose" aria-label="Cancel">✕</button>
+            </div>
+          </div>
+          <aside class="kd-story" id="kdStory" aria-live="polite"></aside>
+        </div>
+        <details class="kd-legend">
+          <summary>What do the things on the map mean?</summary>
+          <ul>
+            <li><span class="kd-pin">72</span> An emergency. The number shows how urgent it is: the biggest number gets help first.</li>
+            <li><span class="kb k-fire">F</span> Fire engine &nbsp; <span class="kb k-rescue">R</span> Rescue squad &nbsp; <span class="kb k-medical">A</span> Ambulance &nbsp; <span class="kb k-boat">B</span> Rescue boat. Grey ones are busy.</li>
+            <li><span class="kd-plus">✚</span> A hospital. Patients go to the closest one with a free bed.</li>
+            <li><span class="kd-line"></span> The road a team is driving on. It always uses real roads, never straight through buildings.</li>
+            <li>Pinch, scroll or use + and − to zoom in. Drag to move around.</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+    <details class="kd-real" id="kdReal">
+      <summary><b>For teachers and safety teams:</b> run a real drill with real phones</summary>
+      <ol class="drill-steps">
+        <li><b>1. Plan</b><span>Pick a city map and print the script of test texts.</span></li>
+        <li><b>2. Phones</b><span>Volunteers send the texts. Crews open the responder screen. A hospital desk opens its screen.</span></li>
+        <li><b>3. Run</b><span>Start the drill. The clock runs in real time. The coordinator works the command centre.</span></li>
+        <li><b>4. Debrief</b><span>End the drill and get the report: times, texts and what went wrong.</span></li>
+      </ol>
     <div class="drill-grid">
       <div class="card drill-setup">
         <h2>Drill</h2>
@@ -809,8 +871,9 @@
     <h2 class="sec2">Script of test texts</h2>
     <p class="muted">Every text starts with DRILL. Streets are real; the emergencies are made up. Send them from the phones at the planned minute, or press Play to send one from here.</p>
     <div class="tbl-wrap"><table class="drill-tbl" id="drillScript"></table></div>
-    <p class="acts"><button type="button" id="drillPrint">Print the script</button><button type="button" class="primary" id="drillReport">Download the report</button></p>
+    <p class="acts"><button type="button" id="drillPrint">Print the script</button><button type="button" class="primary" id="drillReport">Get the report</button></p>
     <p class="muted">Rules for the day: tell everyone nearby that a drill is on; never call or text 100, 101, 102, 108 or 112; stop the drill at once if a real emergency happens. The full plan, roles and forms are in docs/mock-drill.md in the source code.</p>
+    </details>
   </div>
 </section>
 <section data-view="downloads" id="view-downloads" hidden>
@@ -832,10 +895,6 @@
     <h2 class="sec2">Reports and data</h2>
     <div class="dl" id="dlList"></div>
     <p class="muted" id="dlNote">Files reflect the simulation at the moment you download them.</p>
-    <div class="copybox" id="copyBox" hidden>
-      <p class="muted">This page can't save files here, so the content is shown below instead. Select it and copy it into a file.</p>
-      <textarea id="copyText" readonly rows="10" aria-label="File content"></textarea>
-    </div>
   </div>
 </section>
 </main>
@@ -886,8 +945,10 @@
 <script src="cap.js"></script>
 <script src="feeds.js"></script>
 <script src="world-ui.js"></script>
+<script src="india.js"></script>
 <script src="drill.js"></script>
 <script src="drill-ui.js"></script>
+<script src="drill-kid.js"></script>
 <script src="i18n.js"></script>
 <script src="login.js"></script>
 </body>

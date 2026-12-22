@@ -15,8 +15,8 @@
     'Messages from the public, read automatically': ['जनता के संदेश, अपने आप पढ़े गए', 'लोकांचे संदेश, आपोआप वाचलेले'],
     'Every emergency, and report a new one': ['हर आपात स्थिति, और नई रिपोर्ट करें', 'प्रत्येक आपत्कालीन घटना, आणि नवी नोंदवा'],
     'Rescue teams, ambulances and beds': ['बचाव दल, एम्बुलेंस और बेड', 'बचाव पथके, रुग्णवाहिका आणि खाटा'],
-    'Fire, earthquake and flood in 8 real cities': ['8 असली शहरों में आग, भूकंप और बाढ़', '8 खऱ्या शहरांत आग, भूकंप आणि पूर'],
-    'Practise with real phones: script, timer and report': ['असली फ़ोन से अभ्यास: स्क्रिप्ट, टाइमर और रिपोर्ट', 'खऱ्या फोनने सराव: स्क्रिप्ट, टायमर आणि अहवाल'],
+    'Fire, earthquake and flood in 9 real cities': ['9 असली शहरों में आग, भूकंप और बाढ़', '9 खऱ्या शहरांत आग, भूकंप आणि पूर'],
+    'Pick a city, tap a spot, watch the rescue step by step': ['शहर चुनें, जगह छुएँ, बचाव क़दम-दर-क़दम देखें', 'शहर निवडा, जागा निवडा, बचाव टप्प्याटप्प्याने पाहा'],
     'Mock drill': ['मॉक ड्रिल', 'मॉक ड्रिल'],
 
     // home

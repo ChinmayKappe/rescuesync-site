@@ -98,8 +98,7 @@
     for (const b of document.querySelectorAll('[data-study-dl]')) b.disabled = !all.length;
   }
   function file(name, text, type) {
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    self.RSApp.saveFile(name, text, type);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-study-dl]'); if (!b) return;

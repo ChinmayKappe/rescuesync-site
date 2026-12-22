@@ -162,8 +162,7 @@
   }
   $('raceStudyCsv').addEventListener('click', () => {
     const rows = [['time', 'scenario', 'waiting_you', 'waiting_rescuesync', 'teams_sent', 'avg_decision_seconds', 'minutes'], ...study().map(r => [r.when, r.scenario, r.you, r.rescuesync, r.dispatches, r.avgDecisionSec, r.minutes])];
-    const blob = new Blob([rows.map(r => r.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rescuesync-user-study.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    self.RSApp.saveFile('rescuesync-user-study.csv', rows.map(r => r.join(',')).join('\r\n') + '\r\n', 'text/csv');
   });
   $('raceStudyClear').addEventListener('click', () => { try { localStorage.removeItem('rescuesync-study'); } catch (e) {} studyTable(); });
 

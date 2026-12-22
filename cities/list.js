@@ -64,6 +64,27 @@
   "kb": 493
  },
  {
+  "key": "bengaluru",
+  "name": "Bengaluru",
+  "country": "India",
+  "center": [
+   12.975,
+   77.599
+  ],
+  "bbox": [
+   77.575954,
+   12.96143,
+   77.622046,
+   12.98857
+  ],
+  "roads": 9837,
+  "buildings": 7000,
+  "hospitals": 59,
+  "fire": 1,
+  "police": 6,
+  "kb": 588
+ },
+ {
   "key": "chennai",
   "name": "Chennai",
   "country": "India",

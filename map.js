@@ -16,9 +16,10 @@
 
   // ---------- static base, cached per scenario ----------
   const cache = {};
-  function base(key, sc, hospitals) {
-    if (cache[key]) return cache[key];
-    if (sc.city && self.RS_CITIES && self.RS_CITIES[sc.city]) return (cache[key] = cityBase(sc, hospitals));
+  function base(key, sc, hospitals, detail) {
+    const ck = key + (detail ? ':d' : '');
+    if (cache[ck]) return cache[ck];
+    if (sc.city && self.RS_CITIES && self.RS_CITIES[sc.city]) return (cache[ck] = cityBase(sc, hospitals, detail));
     const R = rng(hash(key)), main = sc.landmarks.find(l => l.main), others = sc.landmarks.filter(l => !l.main);
     const site = main && (main.w > 180 || main.h > 180) ? main : null;   // a site big enough to close roads (the hotel complex)
     let h = `<rect x="-200" y="-200" width="1400" height="1000" fill="var(--m-land)"/>`;
@@ -101,7 +102,7 @@
   // ---------- a real city, drawn from its OpenStreetMap / Overture pack ----------
   const flatD = (f, close) => { let d = ''; for (let k = 0; k < f.length; k += 2) d += (k ? 'L' : 'M') + f[k] + ' ' + f[k + 1]; return close ? d + 'Z' : d; };
   const RW = [[9, 7], [7.5, 5.8], [6.5, 5], [5, 3.8], [3.6, 2.6], [2.4, 1.6]];   // casing and fill width per road class
-  function cityBase(sc, hospitals) {
+  function cityBase(sc, hospitals, detail) {
     const pack = self.RS_CITIES[sc.city], halo = 'paint-order="stroke" stroke="var(--m-halo)" stroke-width="4" stroke-linejoin="round"';
     let h = '';
     if (pack.coast && pack.coast.length) h += `<rect x="-200" y="-200" width="1400" height="1000" fill="var(--m-water)"/>` + `<path d="${pack.coast.map(f => flatD(f, 1)).join('')}" fill="var(--m-land)"/>`;
@@ -130,6 +131,7 @@
     // labels: the longest stretch of each main road, along its direction, skipping ones that would overlap
     const boxes = [], free = b => !boxes.some(o => hit(o, b)) && (boxes.push(b), true);
     for (const p of hospitals) free({ x: p.x - 70, y: p.y - 30, w: 140, h: 20 });
+    const extra = detail ? detailLabels(pack, free, halo) : '';
     // each named main road is labelled once, along the curve of its longest stretch
     // each named main road is labelled once, along the curve of its longest joined-up stretch
     const plen = f => { let L = 0; for (let k = 2; k < f.length; k += 2) L += Math.hypot(f[k] - f[k - 2], f[k + 1] - f[k - 1]); return L; };
@@ -176,11 +178,48 @@
     for (const w of pack.water) if (w[0]) { const f = w[1]; let sx = 0, sy = 0; for (let k = 0; k < f.length; k += 2) { sx += f[k]; sy += f[k + 1]; } const n = f.length / 2, b = { x: sx / n - 40, y: sy / n - 8, w: 80, h: 14 }; if (free(b)) lab += `<text x="${sx / n}" y="${sy / n + 4}" font-size="11" font-style="italic" text-anchor="middle" fill="var(--m-water-t)">${esc(w[0])}</text>`; }
     for (const r of pack.rivers) if (r[1] && r[2].length > 8) { const f = r[2], m = (f.length >> 2) << 1; if (free({ x: f[m] - 30, y: f[m + 1] - 7, w: 60, h: 14 })) lab += `<text x="${f[m]}" y="${f[m + 1] + 4}" font-size="11" font-style="italic" text-anchor="middle" fill="var(--m-water-t)" ${halo}>${esc(r[1])}</text>`; }
     for (const p of hospitals) lab += `<text x="${p.x}" y="${p.y - 16}" font-size="12" font-weight="700" text-anchor="middle" fill="#b02a1e" ${halo}>${esc(p.name)}</text>`;
-    h += lab;
+    h += extra + lab + (detail ? areaLabels(pack, free) : '');
     // north arrow, scale bar (100 units = 500 m) and the data credit
     h += `<g transform="translate(962 540)"><circle r="18" fill="var(--m-halo)" stroke="var(--m-bld-s)"/><path d="M0 -12 L6 7 L0 3 L-6 7Z" fill="var(--m-ink)"/><text y="-21" font-size="10" font-weight="700" text-anchor="middle" fill="var(--m-ink)">N</text></g>`;
     h += `<g transform="translate(16 574)"><rect x="-6" y="-14" width="114" height="22" rx="4" fill="var(--m-halo)"/><path d="M0 0h100" stroke="var(--m-ink)" stroke-width="3"/><path d="M0 -4v8M100 -4v8M50 -2v4" stroke="var(--m-ink)" stroke-width="1.5"/><text x="50" y="-4" font-size="9" text-anchor="middle" fill="var(--m-ink)">500 m</text></g>`;
     h += `<text x="994" y="594" font-size="8.5" text-anchor="end" fill="var(--m-label)" ${halo}>${esc(pack.name)} map data © OpenStreetMap contributors, Overture Maps</text>`;
+    return h;
+  }
+
+  // ---------- extra detail for the practice drill: neighbourhoods, stations and well-known places ----------
+  // neighbourhood centres are approximate (placed by hand from their latitude and longitude)
+  const AREAS = {
+    pune: [['Deccan Gymkhana', 18.5167, 73.8406], ['Shivajinagar', 18.5262, 73.8470], ['Sadashiv Peth', 18.5108, 73.8495], ['Narayan Peth', 18.5163, 73.8512],
+      ['Shaniwar Peth', 18.5196, 73.8545], ['Kasba Peth', 18.5222, 73.8600], ['Budhwar Peth', 18.5163, 73.8578], ['Raviwar Peth', 18.5138, 73.8610],
+      ['Shukrawar Peth', 18.5068, 73.8570], ['Ganesh Peth', 18.5118, 73.8650], ['Somwar Peth', 18.5232, 73.8695], ['Rasta Peth', 18.5175, 73.8668],
+      ['Erandwane', 18.5068, 73.8362], ['Camp', 18.5140, 73.8765], ['Navi Peth', 18.5060, 73.8452]],
+    mumbai: [['Fort', 18.9338, 72.8350], ['Ballard Estate', 18.9398, 72.8410], ['Kala Ghoda', 18.9282, 72.8318], ['Marine Lines', 18.9448, 72.8238],
+      ['Dhobi Talao', 18.9445, 72.8302], ['Kalbadevi', 18.9488, 72.8305], ['Girgaon', 18.9528, 72.8175], ['Masjid Bandar', 18.9505, 72.8392],
+      ['Churchgate', 18.9318, 72.8262], ['Nariman Point', 18.9272, 72.8222]],
+  };
+  const POI_ICON = { station: '🚉', stadium: '🏟', museum: '🏛', landmark: '⭐', park: '🌳', college: '🎓', mall: '🛍', temple: '🛕', mosque: '🕌', church: '⛪', market: '🧺', office: '🏢', school: '🏫' };
+  const POI_RANK = ['station', 'landmark', 'museum', 'stadium', 'park', 'market', 'temple', 'mosque', 'church', 'office', 'college', 'mall', 'school'];
+  function detailLabels(pack, free, halo) {
+    let h = '';
+    const tag = (x, y, icon, name, fill, weight) => {
+      const short = name.length > 30 ? name.slice(0, 28) + '…' : name, w = short.length * 6 + 22;
+      if (x < 10 || x > 990 || y < 14 || y > 556 || !free({ x: x - 9, y: y - 9, w, h: 18 })) return '';
+      return `<g class="map-poi"><title>${esc(name)}</title>${icon ? `<text x="${x}" y="${y + 4.5}" font-size="12" text-anchor="middle">${icon}</text>` : ''}<text x="${x + 10}" y="${y + 4}" font-size="10.5" font-weight="${weight}" fill="${fill}" ${halo}>${esc(short)}</text></g>`;
+    };
+    for (const p of pack.places) if (self.RSCityKit && RSCityKit.isStation(p)) h += tag(p.x, p.y, '', p.name, p.k === 'fire' ? '#b02a1e' : '#2b4c8c', 700);
+    const pois = pack.places.filter(p => p.k === 'poi' && POI_ICON[p.cat]).sort((a, b) => POI_RANK.indexOf(a.cat) - POI_RANK.indexOf(b.cat) || b.c - a.c);
+    let n = 0;
+    for (const p of pois) { if (n >= 34) break; const t = tag(p.x, p.y, POI_ICON[p.cat], p.name, 'var(--m-ink)', 600); if (t) { h += t; n++; } }
+    return h;
+  }
+  function areaLabels(pack, free) {
+    let h = '';
+    for (const [nm, lat, lng] of AREAS[pack.key] || []) {
+      const { x, y } = RSCityKit.project(pack, lat, lng), w = nm.length * 8.2 + 10;
+      if (x < 40 || x > 960 || y < 20 || y > 550) continue;
+      free({ x: x - w / 2, y: y - 9, w, h: 16 });
+      h += `<text class="map-area" x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="12.5" font-weight="700" letter-spacing="2" text-anchor="middle" fill="var(--m-label)" opacity=".62" paint-order="stroke" stroke="var(--m-halo)" stroke-width="3">${esc(nm.toUpperCase())}</text>`;
+    }
     return h;
   }
 
@@ -294,7 +333,7 @@
   }
 
   // the live map: layers that update on every new state, and teams that glide along their roads in between
-  function live(svg) {
+  function live(svg, liveOpts = {}) {
     svg.innerHTML = DEFS + '<g data-l="base"></g><g data-l="fx"></g><g data-l="trails"></g><g data-l="routes"></g><g data-l="done"></g><g data-l="teams"></g><g data-l="pins"></g>';
     const L = Object.fromEntries([...svg.querySelectorAll('[data-l]')].map(g => [g.dataset.l, g]));
     let key = null, prev = null, anim = {}, raf = 0, t0 = 0, dur = 1000, cur = null, opts = {};
@@ -325,7 +364,7 @@
     }
     function update(V, o = {}) {
       opts = o;
-      if (key !== V.key) { L.base.innerHTML = base(V.key, V.scenario, V.hospitals); prev = null; key = V.key; }
+      if (key !== V.key) { L.base.innerHTML = base(V.key, V.scenario, V.hospitals, liveOpts.detail); prev = null; key = V.key; }
       L.fx.innerHTML = jams(V) + closures(V) + V.incidents.filter(i => i.status === 'open').map(fx).join('');
       L.trails.innerHTML = o.trails === false ? '' : trails(V);
       L.routes.innerHTML = routes(V);

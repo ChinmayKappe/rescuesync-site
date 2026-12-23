@@ -114,11 +114,11 @@
   // Each choice becomes a pretend text message from a pretend phone, with the phone's location, so the drill
   // goes through the same steps as a real emergency: read the text, put a pin, pick a team, drive, hospital, check.
   const KINDS = [
-    { k: 'fire', icon: '🔥', label: 'Fire', text: 'DRILL. Fire in a building near {S}, 3 people trapped inside', want: ['fire', 'trapped'], team: 'fire engine' },
-    { k: 'flood', icon: '🌊', label: 'Flood', text: 'DRILL. Flood water rising near {S}, 5 people stuck on a roof, need a boat', want: ['flood'], team: 'rescue boat' },
-    { k: 'collapse', icon: '🏚️', label: 'Building fell', text: 'DRILL. Building collapsed near {S}, 4 people trapped', want: ['collapse', 'trapped'], team: 'rescue squad' },
-    { k: 'accident', icon: '🚗', label: 'Road accident', text: 'DRILL. Car accident near {S}, 2 people hurt', want: ['accident'], team: 'ambulance' },
-    { k: 'medical', icon: '🚑', label: 'Someone fainted', text: 'DRILL. A man fainted near {S}, he is not responding', want: ['medical'], team: 'ambulance' },
+    { k: 'fire', icon: '🔥', label: 'Fire', text: 'DRILL. Help! There is a fire in a building near {S}. Lots of smoke, 3 people are trapped on the 2nd floor', want: ['fire', 'trapped'], team: 'fire engine' },
+    { k: 'flood', icon: '🌊', label: 'Flood', text: 'DRILL. Please help, flood water is rising fast near {S}. 5 of us are stuck on a roof, we need a boat', want: ['flood'], team: 'rescue boat' },
+    { k: 'collapse', icon: '🏚️', label: 'Building fell', text: 'DRILL. A building just collapsed near {S}! 4 people are trapped under it, we can hear them', want: ['collapse', 'trapped'], team: 'rescue squad' },
+    { k: 'accident', icon: '🚗', label: 'Road accident', text: 'DRILL. Bad car accident near {S}, 2 people are hurt and bleeding', want: ['accident'], team: 'ambulance' },
+    { k: 'medical', icon: '🚑', label: 'Someone fainted', text: 'DRILL. Please come quick, a man fainted near {S} and he is not responding', want: ['medical'], team: 'ambulance' },
   ];
   // the named street closest to a point on the map (map units), and how far it is
   function nearestStreet(streets, p) {

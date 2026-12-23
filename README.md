@@ -72,12 +72,17 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 - **Official alerts**: live USGS earthquakes, UN/EU GDACS alerts, Open-Meteo rain warnings, and CAP 1.1/1.2 alerts in and out.
 
 ### People and roles
+- **Demo accounts** (switch from the header, no password): each one sees only the pages for its job.
+  - **Public user**: report an emergency like a text message, mark the spot on the map, follow the reply and the progress of the help; the mock drill and the learning pages. No control-room pages.
+  - **Control room**: everything: command centre, texts, incidents, teams, scenarios, race and downloads.
+  - **Ambulance service** and **Fire & rescue service**: a dashboard with notifications of new emergencies that need their kind of team, the jobs ranked most urgent first with the best team, its road route (roads, km, drive minutes) and a Deploy button, their own teams with where each one is and what it is doing (mark arrived, job done), and the work waiting for a free team.
+  - Open `/?as=ambulance` (or `public`, `control`, `rescue`) to start in an account.
 - **Responder screen** for field teams: route, arrived, job done, numbers from the scene.
 - **Hospital desk**: free beds, and confirming patients received.
 - **Accounts and roles**: coordinator, responder, hospital, viewer.
 
 ### Practice and evaluation
-- **Practice drill** anyone can follow: pick a city on the map of India, tap a spot, choose what happens, and watch seven explained steps.
+- **Practice drill** anyone can follow, in Pune or Mumbai: pick the city on the map of India, the map flies into a detailed street map (neighbourhoods, fire and police stations, railway stations, landmarks), tap a spot, choose what happens, and watch seven explained steps. The chat reads like a real conversation with the control room, with safety advice for each kind of emergency, and the **drill report** (HTML, printable) gives the timeline, every team's route and drive time, how long each stage took and the whole conversation.
 - **Mock drill kit** for a real drill with phones, and a **user study kit** (consent, balanced trials, System Usability Scale).
 - **Race page**: RescueSync against first-come-first-served, nearest-first and other methods on the same disaster.
 - **Experiment**: six methods on 200 random scenarios and on real city roads, with 95% confidence intervals and significance tests.
@@ -147,6 +152,7 @@ It is a plain static site, so any static host works:
 | `map.js`, `traffic.js` | Map drawing and time-of-day traffic |
 | `sim3d.js`, `vendor/three.min.js` | 3D walk-throughs |
 | `drill.js`, `drill-ui.js`, `drill-kid.js`, `india.js` | Practice drill, mock drill kit, map of India |
+| `report.js`, `provider.js` | Public Report page; ambulance and fire & rescue dashboards |
 | `race.js`, `study.js`, `study-core.js` | Race page and user study kit |
 | `feeds.js`, `world.js`, `world-ui.js`, `cap.js`, `proof.js` | Live world feeds, CAP alerts, "how we heard / how we know it's over" |
 | `results.js`, `results-ui.js` | Experiment results and the Results page charts |

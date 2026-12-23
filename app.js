@@ -34,22 +34,45 @@ const PAGES = [
   { id: 'drill', name: 'Mock drill', desc: 'Pick a city, tap a spot, watch the rescue step by step', ic: '<path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/>' },
   { id: 'downloads', name: 'Downloads', desc: 'Install the app, reports and data files', ic: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>' },
   { id: 'about', name: 'About', desc: 'The team, the problem and future scope', ic: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>' },
+  { id: 'report', name: 'Report an emergency', desc: 'Tell us what is happening and where', ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v3M12 13.5h.01"/>' },
+  { id: 'provider', name: 'Dashboard', desc: 'Alerts, jobs, routes and your teams', ic: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h3M8 16h6"/>' },
 ];
 const PG = Object.fromEntries(PAGES.map(p => [p.id, p]));
 
-// pages grouped into a few menus, so the header stays one tidy row
-const GROUPS = [
-  { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
-  { id: 'explore', name: 'Explore', pages: ['race', 'sim', 'scenarios', 'how', 'results'] },
-  { id: 'project', name: 'Project', pages: ['drill', 'downloads', 'about'] },
-];
+// demo accounts: each sees only the pages for its job. The public reports emergencies and practises;
+// the control room runs the operation; ambulance and fire & rescue services get alerts, jobs and their own teams
+const ACCOUNTS = {
+  public: { name: 'Public user', icon: '🙋', who: 'Anyone who sees an emergency', does: 'Report an emergency, practise in the mock drill, learn how it works',
+    top: ['home', 'report'], groups: [{ id: 'learn', name: 'Learn', pages: ['drill', 'sim', 'world', 'how', 'results'] }, { id: 'project', name: 'Project', pages: ['about'] }] },
+  control: { name: 'Control room', icon: '🖥️', who: 'Emergency coordinators', does: 'See every emergency, approve dispatches, run scenarios and drills',
+    top: ['home'], groups: [
+      { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
+      { id: 'explore', name: 'Explore', pages: ['race', 'sim', 'scenarios', 'how', 'results'] },
+      { id: 'project', name: 'Project', pages: ['drill', 'downloads', 'about'] }] },
+  ambulance: { name: 'Ambulance service', icon: '🚑', org: 'City Ambulance Service', kinds: ['medical'], who: 'Ambulance service provider', does: 'Alerts for injured people, routes ranked by urgency, your ambulances and their jobs',
+    top: ['provider'], groups: [{ id: 'more', name: 'More', pages: ['world', 'drill', 'about'] }] },
+  rescue: { name: 'Fire & rescue service', icon: '🚒', org: 'Fire & Rescue Services', kinds: ['fire', 'rescue', 'boat'], who: 'Fire brigade and rescue team provider', does: 'Alerts for fires, collapses and floods, routes ranked by urgency, your engines, squads and boats',
+    top: ['provider'], groups: [{ id: 'more', name: 'More', pages: ['world', 'drill', 'about'] }] },
+};
+for (const a of Object.values(ACCOUNTS)) { a.pages = [...a.top, ...a.groups.flatMap(g => g.pages)]; a.start = a.top[0]; }
+let acct = (() => { try { const k = new URLSearchParams(location.search).get('as') || localStorage.getItem('rescuesync-acct'); return ACCOUNTS[k] ? k : 'public'; } catch (e) { return 'public'; } })();
+const ACC = () => ACCOUNTS[acct];
+const allowed = id => ACC().pages.includes(id);
+let GROUPS = ACC().groups;
+function buildNav() {
+GROUPS = ACC().groups;
 const item = p => `<a href="#${p.id}" data-nav="${p.id}"><span class="mi">${svgI(p.ic)}</span><span><b>${p.name}</b><small>${p.desc}</small></span><span class="badge" data-badge="${p.id}" hidden></span></a>`;
-$('nav').innerHTML = `<a class="nav-top" href="#home" data-nav="home">Home</a>` + GROUPS.map(g => `
+$('nav').innerHTML = ACC().top.map(id => `<a class="nav-top${id === 'report' ? ' nav-sos' : ''}" href="#${id}" data-nav="${id}">${id === 'report' ? '🆘 Report' : PG[id].name}</a>`).join('') + GROUPS.map(g => `
   <div class="dd" data-group="${g.id}">
     <button type="button" class="nav-top" aria-expanded="false" aria-controls="dd-${g.id}">${g.name}<span class="dot" data-gdot="${g.id}" hidden></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="dd-panel" id="dd-${g.id}" hidden>${g.pages.map(id => item(PG[id])).join('')}</div>
   </div>`).join('');
-$('drawerLinks').innerHTML = `<p class="dr-lbl">Start</p>${item(PG.home)}` + GROUPS.map(g => `<p class="dr-lbl">${g.name}</p>${g.pages.map(id => item(PG[id])).join('')}`).join('');
+$('drawerLinks').innerHTML = `<p class="dr-lbl">Start</p>${ACC().top.map(id => item(PG[id])).join('')}` + GROUPS.map(g => `<p class="dr-lbl">${g.name}</p>${g.pages.map(id => item(PG[id])).join('')}`).join('');
+$('footLinks').innerHTML = ACC().pages.map(id => `<a href="#${id}">${PG[id].name}</a>`).join('') + (acct === 'control' ? '<a href="team.html" id="footTeam">Responder screen</a><a href="hospital.html" id="footHosp">Hospital desk</a>' : '<span id="footTeam" hidden></span><span id="footHosp" hidden></span>');
+$('acctBtn').innerHTML = `<span aria-hidden="true">${ACC().icon}</span><span class="acct-name">${esc(ACC().name)}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
+document.documentElement.dataset.acct = acct;
+}
+buildNav();
 const closeDD = except => document.querySelectorAll('.dd').forEach(d => { if (d === except) return; d.querySelector('.dd-panel').hidden = true; d.querySelector('button').setAttribute('aria-expanded', 'false'); });
 $('nav').addEventListener('click', e => {
   const btn = e.target.closest('.dd > button'); if (!btn) return closeDD();
@@ -57,14 +80,16 @@ $('nav').addEventListener('click', e => {
   closeDD(d); d.querySelector('.dd-panel').hidden = !open; btn.setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('click', e => { if (!e.target.closest('.dd')) closeDD(); });
-$('footLinks').innerHTML = PAGES.map(p => `<a href="#${p.id}">${p.name}</a>`).join('') + '<a href="team.html" id="footTeam">Responder screen</a><a href="hospital.html" id="footHosp">Hospital desk</a>';
 
 function route() {
   const id = location.hash.slice(1);
-  view = PG[id] ? id : 'home';
+  view = PG[id] && allowed(id) ? id : ACC().start;
+  if (PG[id] && !allowed(id) && id !== view) history.replaceState(null, '', '#' + view);
+  for (const e of document.querySelectorAll('[data-for]')) e.hidden = !e.dataset.for.split(' ').includes(acct);
+  for (const a of document.querySelectorAll('main a[href^="#"]:not([data-for])')) { const t = a.getAttribute('href').slice(1); if (!PG[t]) continue; if (a.classList.contains('hero-card') || a.classList.contains('feat')) { a.style.pointerEvents = allowed(t) ? '' : 'none'; a.tabIndex = allowed(t) ? 0 : -1; } else a.hidden = !allowed(t); }
   for (const s of document.querySelectorAll('[data-view]')) s.hidden = s.dataset.view !== view;
   for (const a of document.querySelectorAll('[data-nav]')) { a.classList.toggle('on', a.dataset.nav === view); a.dataset.nav === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }
-  for (const g of GROUPS) document.querySelector(`.dd[data-group=${g.id}] > button`).classList.toggle('on', g.pages.includes(view));
+  for (const g of GROUPS) document.querySelector(`.dd[data-group=${g.id}] > button`)?.classList.toggle('on', g.pages.includes(view));
   closeDD();
   $('simbar').hidden = !PG[view].sim;
   closeDrawer();
@@ -141,7 +166,7 @@ function loadCity(city) {
 const streetsFor = sc => sc?.city && DATA.CITIES[sc.city] ? RSCityKit.streets(DATA.CITIES[sc.city]) : STREETS;
 
 // ---------- data source: server when reachable, in-browser engine otherwise ----------
-const ROUTES = { dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', traffic: '/api/traffic', drill: '/api/drill', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
+const ROUTES = { teamStatus: b => `/api/teams/${encodeURIComponent(b.id)}/status`, dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', traffic: '/api/traffic', drill: '/api/drill', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
 async function act(name, body = {}) {
   try {
     if (name === 'scenario') await loadCity(cityOfKey(body.key));
@@ -162,6 +187,7 @@ async function act(name, body = {}) {
     if (name === 'scenario') local.load(body.key);
     if (name === 'sms') out = local.sms(body);
     if (name === 'smsReply') local.smsReply(body.thread, body.text);
+    if (name === 'teamStatus') local.teamStatus(body.id, body.status);
     if (name === 'control' || name === 'scenario' || name === 'drill') scheduleLocal();
     show(local.view());
     return out;
@@ -212,6 +238,8 @@ function show(v) {
   alerts(prevKey !== V.key);
   render();
   self.RSDrillUI?.update(V);
+  if (view === 'report') self.RSReport?.update(V);
+  if (acct === 'ambulance' || acct === 'rescue') self.RSProvider?.update(V);
 }
 function alerts(reset) {
   const ids = new Set(V.incidents.map(i => i.id)), gaps = new Set(V.recs.filter(r => r.type === 'gap').map(r => r.key));
@@ -772,7 +800,17 @@ window.RSApp = {
   runScenario(key) { sel = null; act('scenario', { key }).then(() => go('command')); },
   refreshWatch() { watchKey = ''; if (V && view === 'command') renderWatch(); },
   // for the drill and study pages
-  get V() { return V; }, get mode() { return mode; }, act, loadCity, DATA, CITY_LIST, esc, toast, showCopy, saveFile, framed, go,
+  get V() { return V; }, get mode() { return mode; }, get account() { return { id: acct, ...ACC() }; }, act,
+  // a team's road route to an incident: drive minutes, distance and the roads it takes (only in the browser engine)
+  routeInfo(teamId, incId) {
+    if (mode === 'live' || !local) return null;
+    try {
+      const t = V.teams.find(x => x.id === teamId), pts = local.route(teamId, incId); if (!t) return null;
+      let d = 0, x = t.x, y = t.y; const roads = [];
+      for (const p of pts) { d += Math.hypot(p.x - x, p.y - y); x = p.x; y = p.y; if (p.name && roads[roads.length - 1] !== p.name && !roads.includes(p.name)) roads.push(p.name); }
+      return { eta: local.etaOf(teamId, incId), km: d * 5 / 1000, roads };
+    } catch (e) { return null; }
+  }, loadCity, DATA, CITY_LIST, esc, toast, showCopy, saveFile, framed, go,
 };
 
 // the two questions, answered on the home page with the live simulation's numbers
@@ -792,6 +830,8 @@ function render() {
   if (view === 'scenarios') renderScenarios();
   if (view === 'activity') renderActivity();
   if (view === 'downloads') syncInstall();
+  if (view === 'report') self.RSReport?.update(V);
+  if (view === 'provider') self.RSProvider?.update(V);
 }
 
 // ---------- events ----------
@@ -842,7 +882,23 @@ $('scenario').addEventListener('change', e => { sel = null; act('scenario', { ke
 $('reset').addEventListener('click', () => { sel = null; act('scenario', { key: V.key }); });
 $('cityCards').addEventListener('click', e => { const b = e.target.closest('[data-run]'); if (!b) return; if (b.dataset.run !== V.key) { sel = null; act('scenario', { key: b.dataset.run }); } go('command'); });
 $('scnCards').addEventListener('click', e => { const w = e.target.closest('[data-watch]'); if (w) return window.RSSim?.open(w.dataset.watch); const b = e.target.closest('[data-run]'); if (!b) return; if (b.dataset.run !== V.key) { sel = null; act('scenario', { key: b.dataset.run }); } go('command'); });
-$('statusChip').addEventListener('click', () => go('command'));
+$('statusChip').addEventListener('click', () => go(allowed('command') ? 'command' : ACC().start));
+// ---------- demo accounts ----------
+function pickAccount() {
+  $('acctList').innerHTML = Object.entries(ACCOUNTS).map(([k, a]) => `<button type="button" class="acct-card${k === acct ? ' on' : ''}" data-acct="${k}" aria-pressed="${k === acct}">
+    <i aria-hidden="true">${a.icon}</i><span><b>${esc(a.name)}</b><small>${esc(a.who)}</small><span>${esc(a.does)}</span></span></button>`).join('');
+  $('acctDlg').showModal();
+}
+$('acctBtn').addEventListener('click', pickAccount);
+$('acctList').addEventListener('click', e => {
+  const b = e.target.closest('[data-acct]'); if (!b) return;
+  acct = b.dataset.acct;
+  try { localStorage.setItem('rescuesync-acct', acct); } catch (x) {}
+  $('acctDlg').close(); buildNav(); closeDD();
+  self.RSProvider?.reset?.();
+  toast(`Signed in as ${ACC().name} (demo account)`, { always: true });
+  if (location.hash === '#' + ACC().start) route(); else location.hash = ACC().start;
+});
 $('report').addEventListener('submit', async e => {
   e.preventDefault();
   const p = place || { x: 500, y: 300 };

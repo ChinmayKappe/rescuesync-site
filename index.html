@@ -25,7 +25,8 @@
     </a>
     <nav class="nav" id="nav" aria-label="Pages"></nav>
     <span class="grow"></span>
-    <button class="chip-status" id="statusChip" type="button" title="Open the command centre">
+    <button class="acct-btn" id="acctBtn" type="button" title="Switch demo account" aria-haspopup="dialog"></button>
+    <button class="chip-status" id="statusChip" type="button" title="Open the command centre" data-for="control ambulance rescue">
       <span id="mode" class="mode">Connecting…</span>
       <span class="cs-clock" id="chipClock">--:--</span>
       <span class="cs-open" id="chipOpen"></span>
@@ -34,7 +35,7 @@
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Light or dark">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
     </button>
-    <button class="tour-btn" id="tourBtn" type="button">Tour</button>
+    <button class="tour-btn" id="tourBtn" type="button" data-for="control">Tour</button>
     <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Menu">
       <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
@@ -76,6 +77,14 @@
   </div>
 </div>
 
+<dialog id="acctDlg" class="acct-dlg" aria-labelledby="acctTitle">
+  <form method="dialog">
+    <h2 id="acctTitle">Who are you?</h2>
+    <p class="muted">Demo accounts, no password needed. Each one sees only what it needs for its job. On a real deployment every service signs in with its own account.</p>
+    <div class="acct-list" id="acctList"></div>
+    <div class="acts"><button type="submit">Close</button></div>
+  </form>
+</dialog>
 <dialog id="fileDlg" class="file-dlg" aria-labelledby="fileTitle">
   <form method="dialog">
     <h2 id="fileTitle">Your file</h2>
@@ -111,7 +120,10 @@
         <p class="lede">When a hotel burns at 2 AM, calls, text messages, alarms, field teams and social media all report the same emergency in different words. RescueSync gathers them on one live map, ranks every incident by how urgent it is, and tells the coordinator which free team to send where. The advice updates every minute as fire spreads, water rises or aftershocks strike.</p>
         <div class="ctas">
           <a class="btn primary" href="#command">Open the command centre</a>
-          <button type="button" class="btn ghost" id="heroTour">Take the 1-minute tour</button>
+          <a class="btn primary" href="#report" data-for="public">🆘 Report an emergency</a>
+          <a class="btn ghost" href="#drill" data-for="public">Try the mock drill</a>
+          <button type="button" class="btn ghost" id="heroTour" data-for="control">Take the 1-minute tour</button>
+          <button type="button" class="btn ghost" data-for="public" onclick="document.getElementById('acctBtn').click()">Sign in to a demo account</button>
         </div>
         <ul class="hero-points">
           <li>Fires, earthquakes, floods, collapses and accidents</li>
@@ -805,11 +817,9 @@
           <p class="kd-tip" id="kdTip">👆 Tap a red dot to go to that city</p>
         </div>
         <div class="kd-list">
-          <h2>Cities with real street maps</h2>
-          <div class="kd-cities" id="kdCities"></div>
-          <h3>Outside India</h3>
-          <div class="kd-cities" id="kdAbroad"></div>
-          <p class="muted">Every city map has its real roads, hospitals and fire stations. The emergencies are pretend.</p>
+          <h2>Pick Pune or Mumbai</h2>
+          <div class="kd-cities kd-two" id="kdCities"></div>
+          <p class="muted">Each map shows the real city: its roads, neighbourhoods, hospitals, fire and police stations, railway stations and well-known places. The emergencies are pretend.</p>
         </div>
       </div>
       <div class="kd-city" id="kdCity" hidden>
@@ -817,7 +827,7 @@
           <button type="button" id="kdBack">← All cities</button>
           <b id="kdCityName"></b>
           <span class="kd-clock" id="kdClock" title="Drill clock"></span>
-          <span class="kd-sp"><button type="button" id="kdPause">⏸ Pause</button><button type="button" id="kdSpeed" aria-pressed="false">🐇 Faster</button></span>
+          <span class="kd-sp"><button type="button" id="kdReport" hidden>📄 Report</button><button type="button" id="kdPause">⏸ Pause</button><button type="button" id="kdSpeed" aria-pressed="false">🐇 Faster</button></span>
         </div>
         <div class="kd-main">
           <div class="kd-mapbox" id="kdMapBox">
@@ -831,9 +841,11 @@
           </div>
           <aside class="kd-story" id="kdStory" aria-live="polite"></aside>
         </div>
-        <details class="kd-legend">
+        <details class="kd-legend" open>
           <summary>What do the things on the map mean?</summary>
           <ul>
+            <li><b class="kd-area">SHIVAJINAGAR</b> Neighbourhood names (in grey capitals), so you know which part of the city you are in.</li>
+            <li><span class="kd-sym fire">🔥</span> Fire station &nbsp; <span class="kd-sym police">🛡</span> Police station &nbsp; 🚉 Railway station &nbsp; 🏛 Museum &nbsp; ⭐ Famous place &nbsp; 🏟 Stadium &nbsp; 🌳 Park &nbsp; 🎓 College &nbsp; 🛍 Mall &nbsp; 🏢 Office</li>
             <li><span class="kd-pin">72</span> An emergency. The number shows how urgent it is: the biggest number gets help first.</li>
             <li><span class="kb k-fire">F</span> Fire engine &nbsp; <span class="kb k-rescue">R</span> Rescue squad &nbsp; <span class="kb k-medical">A</span> Ambulance &nbsp; <span class="kb k-boat">B</span> Rescue boat. Grey ones are busy.</li>
             <li><span class="kd-plus">✚</span> A hospital. Patients go to the closest one with a free bed.</li>
@@ -897,6 +909,58 @@
     <p class="muted" id="dlNote">Files reflect the simulation at the moment you download them.</p>
   </div>
 </section>
+<section data-view="report" id="view-report" hidden>
+  <div class="wrap page">
+    <div class="ph"><div><h1>Report an emergency</h1><p class="sec-lede">Tell the control room what is happening and where, like a normal text message. English, Hindi, Marathi or another Indian language is fine. RescueSync reads it, puts it on the map, sends help, and replies to you here.</p></div></div>
+    <p class="rp-112">☎️ <b>In a real emergency in India, call 112 first.</b> This website is a project demo: your report goes to the demo control room, not to the real emergency services.</p>
+    <div class="rp-grid">
+      <form class="rp-form" id="rpForm">
+        <div class="rp-row"><label for="rpName">Your name</label><input id="rpName" maxlength="40" autocomplete="given-name" placeholder="e.g. Priya"></div>
+        <p class="rp-lbl">What is happening?</p>
+        <div class="rp-quick" id="rpQuick"></div>
+        <label class="sr" for="rpText">Your message</label>
+        <textarea id="rpText" rows="4" maxlength="480" required placeholder="e.g. Fire in a building near Tilak Road, 3 people trapped on the 2nd floor"></textarea>
+        <p class="muted rp-tip">Say what happened, the nearest road or landmark, how many people need help and if anyone is hurt.</p>
+        <p class="rp-lbl">Where are you? <span class="muted">Tap the map to mark the spot (this is like sharing your location).</span></p>
+        <div class="rp-mapbox" id="rpMapBox"><svg id="rpMap" viewBox="0 0 1000 600" role="img" aria-label="Map: tap to mark where the emergency is"></svg></div>
+        <p class="muted" id="rpWhere">No spot marked: RescueSync will find the place from your words, or ask you.</p>
+        <button class="btn primary big" type="submit" id="rpSend">📤 Send to the control room</button>
+      </form>
+      <aside class="rp-side">
+        <div class="rp-status" id="rpStatus"></div>
+        <div class="kd-chat" id="rpChatBox"><div class="kd-chat-h"><span class="kd-ava" aria-hidden="true" style="background:#2f6fe0">🛟</span><span><b>RescueSync control room</b><small id="rpChatSub">Your conversation appears here</small></span></div>
+          <div class="kd-msgs" id="rpMsgs" aria-live="polite"><p class="muted rp-empty">Send your report and the control room will answer here within seconds.</p></div>
+          <div class="rp-reply" id="rpReply" hidden>
+            <div class="rp-yn"><button type="button" class="btn" data-rp="safe">✅ We are safe now</button><button type="button" class="btn" data-rp="help">🙋 We still need help</button></div>
+            <form id="rpMore" class="rp-more"><label class="sr" for="rpMoreText">Send another message</label><input id="rpMoreText" maxlength="300" placeholder="Add details: floor, how many people, landmarks…"><button class="btn primary" type="submit">Send</button></form>
+          </div>
+        </div>
+        <button type="button" class="btn ghost" id="rpNew" hidden>Report something else</button>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section data-view="provider" id="view-provider" hidden>
+  <div class="wrap page">
+    <div class="pv-head" id="pvHead"></div>
+    <div class="pv-grid">
+      <div class="pv-col">
+        <h2 class="pv-h">🔔 Jobs for you <small>most urgent first</small></h2>
+        <div id="pvJobs" aria-live="polite"></div>
+        <h2 class="pv-h">⏳ Up next <small>waiting for one of your teams to be free</small></h2>
+        <div id="pvNext"></div>
+      </div>
+      <div class="pv-col">
+        <div class="pv-mapbox" id="pvMapBox"><svg id="pvMap" viewBox="0 0 1000 600" role="img" aria-label="Live map with your teams and their routes"></svg></div>
+        <h2 class="pv-h">🚦 Your teams</h2>
+        <div id="pvTeams"></div>
+        <h2 class="pv-h">📣 Notifications</h2>
+        <ol class="pv-alerts" id="pvAlerts"></ol>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer class="foot">
@@ -949,6 +1013,8 @@
 <script src="drill.js"></script>
 <script src="drill-ui.js"></script>
 <script src="drill-kid.js"></script>
+<script src="report.js"></script>
+<script src="provider.js"></script>
 <script src="i18n.js"></script>
 <script src="login.js"></script>
 </body>

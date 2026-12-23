@@ -1045,3 +1045,90 @@ html[data-big="1"] body{zoom:1.18}
 .kd-real[open]>summary{margin-bottom:12px}
 @media (prefers-reduced-motion: reduce){.kd-dot .kd-ring,.kd-mk-ring,.kd-tl li.now .kd-si,.kd-party{animation:none}}
 @media(max-width:640px){.kd-kinds{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto;z-index:50;box-shadow:0 -8px 40px #0006}.kd-sp{margin-inline-start:0}.kd-bar>b{font-size:19px}}
+/* practice drill: two big city cards, the chat window, map legend symbols */
+.kd-cities.kd-two{grid-template-columns:1fr}
+.kd-two .kd-cbtn{min-height:96px;padding:10px 12px}.kd-two .kd-cbtn img{width:96px;height:64px}.kd-two .kd-cbtn b{font-size:19px}
+.kd-chat{border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px;background:var(--panel)}
+.kd-chat-h{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--tint);border-bottom:1px solid var(--line)}
+.kd-chat-h b{display:block;font-size:14px}.kd-chat-h small{font-size:12px;color:var(--muted)}
+.kd-ava{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#2f8a5a;color:#fff;font-weight:800}
+.kd-chat .kd-msgs{max-height:300px;overflow-y:auto;padding:10px;margin:0;scroll-behavior:smooth}
+.kd-at{display:block;text-align:right;font-size:10.5px;opacity:.7;margin-top:2px}
+.kd-bub.out .kd-at{color:#fff}
+.kd-legend .kd-area{font-size:11px;letter-spacing:2px;color:var(--muted)}
+.kd-sym{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:11px;vertical-align:middle}
+.kd-sym.fire{background:#c8371e}.kd-sym.police{background:#2b4c8c}
+/* demo accounts */
+.acct-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.acct-btn .chev{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4}
+@media (max-width:1100px){.acct-btn .acct-name{display:none}}
+.acct-dlg{max-width:560px;width:calc(100% - 32px);border:none;border-radius:20px;padding:22px;background:var(--panel);color:var(--ink)}
+.acct-dlg::backdrop{background:#0008}
+.acct-dlg h2{margin:0 0 4px}
+.acct-list{display:grid;gap:10px;margin:14px 0}
+.acct-card{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:inherit;cursor:pointer}
+.acct-card i{font-style:normal;font-size:30px;text-align:center}
+.acct-card b{display:block;font-size:16px}.acct-card small{display:block;color:var(--muted);font-size:12.5px}.acct-card span span{display:block;font-size:13.5px;margin-top:3px}
+.acct-card:hover,.acct-card.on{border-color:var(--acc)}
+.acct-card.on{background:var(--tint)}
+.nav-top.nav-sos{color:#fff;background:#c8371e;border-radius:999px;padding:6px 14px}
+.nav-top.nav-sos.on{box-shadow:0 0 0 3px #c8371e44}
+/* public: report an emergency */
+.rp-112{background:#fdecea;color:#7a1d12;border:1px solid #f3c2bb;border-radius:12px;padding:10px 14px;margin:0 0 16px}
+[data-theme=dark] .rp-112{background:#3a1d19;color:#ffd9d3;border-color:#6b2f27}
+.rp-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.rp-grid{grid-template-columns:1fr}}
+.rp-form{display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.rp-row{display:grid;gap:4px}.rp-row input,.rp-form textarea,.rp-more input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit}
+.rp-lbl{font-weight:700;margin:6px 0 0}.rp-tip{margin:0;font-size:13px}
+.rp-quick{display:flex;flex-wrap:wrap;gap:6px}.rp-quick .btn{padding:6px 10px;font-size:14px}
+.rp-mapbox{border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:5/3}
+.rp-mapbox svg{width:100%;height:100%;display:block;cursor:crosshair}
+.rp-side{display:grid;gap:12px;position:sticky;top:calc(var(--toph,64px) + 12px)}
+.rp-chat .kd-msgs,#rpMsgs{max-height:360px;overflow-y:auto;padding:10px;margin:0}
+.rp-empty{margin:20px 6px;text-align:center}
+.rp-reply{border-top:1px solid var(--line);padding:10px;display:grid;gap:8px}
+.rp-yn{display:flex;gap:6px;flex-wrap:wrap}.rp-more{display:flex;gap:6px}.rp-more input{flex:1;min-width:0}
+.rp-steps{list-style:none;margin:0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:grid;gap:6px}
+.rp-steps li{display:flex;gap:10px;align-items:center;color:var(--muted)}
+.rp-steps li span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--tint);font-size:13px;flex:none}
+.rp-steps li.ok{color:var(--ink);font-weight:600}.rp-steps li.ok span{background:#2f8a5a;color:#fff}
+.rp-st{padding:12px;border-radius:14px;background:var(--tint)}
+/* service providers: dashboard */
+.pv-head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin:8px 0 18px}
+.pv-org{display:flex;gap:12px;align-items:center}.pv-org h1{margin:0;font-size:28px}.pv-org p{margin:2px 0 0}
+.pv-logo{font-size:40px}
+.pv-stats{display:flex;gap:8px;flex-wrap:wrap}
+.pv-stats span{padding:8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+.pv-stats b{font-size:20px;margin-right:4px}
+.pv-stats .free b{color:#2f8a5a}.pv-stats .go b{color:#c97a12}.pv-stats .on b{color:#2f6fe0}.pv-stats .job b{color:#c8371e}
+.pv-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:980px){.pv-grid{grid-template-columns:1fr}}
+.pv-h{font-size:18px;margin:18px 0 10px}.pv-h small{font-size:13px;font-weight:500;color:var(--muted)}
+.pv-col>.pv-h:first-child{margin-top:0}
+.pv-job{background:var(--panel);border:1px solid var(--line);border-left-width:5px;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.pv-job.hi{border-left-color:#c8371e}.pv-job.mid{border-left-color:#d98b1c}.pv-job.lo{border-left-color:#3b8a5a}
+.pv-job.top{box-shadow:0 4px 18px #c8371e22}
+.pv-jh{display:flex;gap:10px;align-items:center}.pv-jh small{display:block;color:var(--muted);font-size:13px}
+.pv-rank{font-weight:800;color:var(--muted)}
+.pv-score{min-width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px}
+.pv-score.hi{background:#c8371e}.pv-score.mid{background:#d98b1c}.pv-score.lo{background:#3b8a5a}
+.pv-tag{background:#c8371e;color:#fff;border-radius:999px;font-size:11px;padding:2px 8px;font-weight:700;vertical-align:middle}
+.pv-facts{margin:8px 0;font-size:14px}.pv-coming{margin:6px 0;font-size:13.5px;color:#2f6fe0}
+.pv-opt{background:var(--tint);border-radius:12px;padding:10px 12px;margin-top:8px}.pv-opt p{margin:0 0 4px}
+.pv-route{font-size:14px}.pv-why{font-size:12.5px}
+.pv-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.pv-acts select{font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:inherit}
+.pv-busy{font-size:14px;color:var(--muted);margin:6px 0 0}.pv-none{color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:14px}
+.pv-mapbox{border-radius:14px;overflow:hidden;border:1px solid var(--line);aspect-ratio:5/3;position:relative}
+.pv-mapbox svg{width:100%;height:100%;display:block}
+.pv-team{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.pv-ti{font-size:26px;text-align:center}.pv-team small{display:block;color:var(--muted);font-size:13px}
+.pv-st{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:4px}
+.pv-st.free{background:#e3f3ea;color:#1f6b43}.pv-st.go{background:#fdf0dc;color:#8a5410}.pv-st.on{background:#e2ecfd;color:#1f4fa8}.pv-st.back{background:var(--tint);color:var(--muted)}
+.pv-alerts{list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto;display:grid;gap:6px}
+.pv-alerts li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13.5px}
+.pv-alerts time{font-weight:700;margin-right:6px}
+
+/* anything marked hidden stays hidden, whatever its display style */
+[hidden]{display:none!important}

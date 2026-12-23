@@ -725,7 +725,7 @@ $('fileTry').addEventListener('click', () => {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 });
 $('dlList').innerHTML = Object.entries(FILES).map(([k, f]) => `<div class="dlc"><span class="fi">${f.fi}</span><b>${f.name}</b><p>${f.desc}</p><div class="acts"><button type="button" class="primary" data-dl="${k}">Download</button><button type="button" data-copy="${k}">Show to copy</button></div></div>`).join('')
-  + `<div class="dlc"><span class="fi">ZIP</span><b>Source code</b><p>The full project: website, server, engine, tests and the experiment. Run it with Node.js 22 and <code>npm start</code>.</p><div class="acts"><a class="btn primary" href="https://github.com/ChinmayKappe/rescuesync/archive/refs/heads/main.zip">Download ZIP</a><a class="btn" href="https://github.com/ChinmayKappe/rescuesync">GitHub</a></div></div>`;
+  + `<div class="dlc"><span class="fi">ZIP</span><b>Source code</b><p>The full project: website, server, engine, tests and the experiment. Run it with Node.js 22 and <code>npm start</code>.</p><p class="muted">Ask the project team, CS-C Group 10 at VIT Pune, for a copy.</p></div>`;
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-dl]'); if (d) download(d.dataset.dl);
   const c = e.target.closest('[data-copy]'); if (c && V) { const f = FILES[c.dataset.copy]; saveFile(`rescuesync-${c.dataset.copy}-${V.key}-${stamp()}.${f.ext}`, f.build(), f.type); }

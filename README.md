@@ -1,7 +1,161 @@
-# RescueSync website
+# RescueSync
 
-The website of RescueSync, a smart emergency coordination platform: an EDI project by CS-C Group 10, Vishwakarma Institute of Technology, Pune.
+**A smart emergency coordination platform that ranks incidents, recommends which rescue team to send where, and updates every minute as the situation changes.**
 
-Live at **https://claude.ai/artifact/NvXgaVLTgi16nScLh6ksNK**
+![Node.js](https://img.shields.io/badge/Node.js-22.5%2B-339933?logo=node.js&logoColor=white)
+![Dependencies](https://img.shields.io/badge/npm%20dependencies-0-brightgreen)
+![SQLite](https://img.shields.io/badge/database-SQLite-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8)
 
-This repository holds only the website files. They run as an offline demo in the browser; the maps of the nine real cities come from Overture Maps / OpenStreetMap; every emergency, team, bed count and message in the scenarios is simulated sample data. Phone gateways, the hospital desk and accounts need the server from the main project. The server, tests and experiments are kept in the main project repository.
+EDI project, CS-C Group 10, Vishwakarma Institute of Technology, Pune.
+
+**Live demo:** https://claude.ai/artifact/NvXgaVLTgi16nScLh6ksNK (runs in the browser, no sign-in)
+
+## Contents
+
+- [Problem statement](#problem-statement)
+- [What it does](#what-it-does)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [About this repository](#about-this-repository)
+- [Run it locally](#run-it-locally)
+- [Deploy](#deploy)
+- [Project structure](#project-structure)
+- [License and data](#license-and-data)
+
+## Problem statement
+
+It's 2 AM and a hotel catches fire. Guests are trapped on upper floors and rescue teams have arrived, but nobody has a clear picture of **where help should go first**.
+
+The same is true of earthquakes, floods, building collapses and major accidents. Coordinators deal with:
+
+- **Scattered information**: calls, social media posts, field radios and alarms all report the same event differently, often more than once.
+- **A situation that keeps changing**: fires spread, water rises, aftershocks hit.
+- **Limited resources**: few teams, few boats or ladders, few hospital beds.
+
+## What it does
+
+RescueSync connects **emergency reports**, **affected locations**, **rescue teams** and **available resources** on one live board:
+
+```
+ Reports come in          RescueSync                        Control room
+ ───────────────          ──────────                        ────────────
+ SMS / WhatsApp  ─┐     1. read the message (7 languages)
+ Voice calls     ─┤     2. merge duplicates into one incident    "Send Engine 2 to
+ Field teams     ─┼──►  3. score each incident 0–100        ──►   Nagar Road, 5 min"
+ Alarms, alerts  ─┤     4. match free teams by road time          [Approve]
+ Social media    ─┘     5. recalculate every minute
+```
+
+The coordinator stays in control: approve one dispatch, approve all, or turn on auto-dispatch. An incident is closed only when four checks agree: team on scene, crew says job done, hospital confirms patients, and the reporter confirms they are safe.
+
+## Features
+
+### Coordination
+- **Duplicate merging**: reports of the same event become one incident, with a count of sources.
+- **Explainable priority score (0–100)** from hazard, people at risk, injured, worsening, waiting time and coverage, with a breakdown for every incident.
+- **Needs per incident** (fire, rescue, medical, boat) and what is already covered.
+- **Travel-aware recommendations**: the most valuable trip first (urgency ÷ drive time), with a 10-minute spread forecast; teams on the way can be redirected to something far more urgent.
+- **Live updates** to every open screen; the plan is recalculated every minute.
+
+### Maps and movement
+- **Nine real cities**: Pune, Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Hyderabad, Kathmandu and Istanbul, with real roads, buildings, rivers, stations and hospitals (Overture Maps / OpenStreetMap).
+- **Road routing** (Dijkstra) around closed roads and flooded bridges; teams drive along the streets.
+- **Traffic**: evening rush profile, jams reported by the control room, optional live speeds (TomTom).
+- **GPS tracking** from the responder screen on a phone.
+- **3D walk-throughs** of a hotel fire, an earthquake and a flood (three.js).
+
+### Reports from the public
+- **Real SMS** through an ordinary Android phone used as a gateway, or any Twilio-style SMS gateway; **WhatsApp** and **voice calls** (IVR with speech to text).
+- **Text-message reader** in English, Hinglish, Hindi, Marathi, Gujarati, Tamil, Bengali and Telugu: type of emergency, place, head counts, floor, children or elderly, worsening. It asks for what is missing and replies in the sender's language.
+- **Official alerts**: live USGS earthquakes, UN/EU GDACS alerts, Open-Meteo rain warnings, and CAP 1.1/1.2 alerts in and out.
+
+### People and roles
+- **Responder screen** for field teams: route, arrived, job done, numbers from the scene.
+- **Hospital desk**: free beds, and confirming patients received.
+- **Accounts and roles**: coordinator, responder, hospital, viewer.
+
+### Practice and evaluation
+- **Practice drill** anyone can follow: pick a city on the map of India, tap a spot, choose what happens, and watch seven explained steps.
+- **Mock drill kit** for a real drill with phones, and a **user study kit** (consent, balanced trials, System Usability Scale).
+- **Race page**: RescueSync against first-come-first-served, nearest-first and other methods on the same disaster.
+- **Experiment**: six methods on 200 random scenarios and on real city roads, with 95% confidence intervals and significance tests.
+
+### Everywhere
+- English, Hindi and Marathi interface; light and dark theme; larger text; guided tour.
+- Installable as an app (PWA) and works offline: the same engine runs in the browser when there is no server.
+- Downloads: situation report, CSV, JSON, GeoJSON and CAP feeds.
+
+All scenario data, names and phone numbers in the app are simulated.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| **Frontend** | HTML5, CSS3 (custom properties, `light-dark()` theming), vanilla JavaScript (no framework), SVG maps |
+| **3D** | three.js r128 (bundled in `public/vendor`) |
+| **Backend** | Node.js 22.5+ with the built-in `node:http` server; REST API; Server-Sent Events for live updates |
+| **Database** | SQLite through Node's built-in `node:sqlite` (state snapshot and audit log); in-memory fallback |
+| **Core engine** | `public/engine.js`: one isomorphic file for scoring, matching, routing and simulation, run by both server and browser |
+| **Algorithms** | Weighted priority score, travel-aware greedy matching, Dijkstra road routing, Hungarian algorithm (baseline), spread forecast |
+| **Language** | Rule-based reader with script mapping for 7 Indian languages; no external AI service |
+| **Messaging** | SMS Gateway for Android (webhook + REST, HMAC-SHA256), Twilio-compatible TwiML for SMS, WhatsApp and voice |
+| **Live data** | USGS earthquake feed, GDACS, Open-Meteo, TomTom Traffic Flow (optional) |
+| **Standards** | CAP 1.2 (Common Alerting Protocol), GeoJSON, CSV |
+| **Security** | scrypt password hashing, session tokens, roles, signed webhooks |
+| **Maps data** | Overture Maps / OpenStreetMap extracted with Python (pyarrow, shapely); Natural Earth for the map of India |
+| **Testing** | `node:test` (76 tests) |
+| **Deployment** | Docker, Docker Compose, Render blueprint (`render.yaml`), any static host for the browser-only demo; installable PWA (service worker, manifest) |
+
+There are **no npm dependencies**: everything runs on Node's standard library.
+
+## About this repository
+
+This repository holds **only the website**. Opened in a browser, it runs the whole coordination engine on the visitor's own device as an offline demo: the maps, scenarios, practice drill, race, 3D views and results all work with no server.
+
+Features that need one shared, always-on control room (real SMS, WhatsApp and voice, the hospital desk, accounts, and screens kept in sync across phones) need the server from the main project repository, which is private.
+
+## Run it locally
+
+No build step and no install. Serve the folder with any static server:
+
+```bash
+git clone https://github.com/ChinmayKappe/rescuesync-site.git
+cd rescuesync-site
+python3 -m http.server 8080      # or: npx serve .
+```
+
+Then open http://localhost:8080.
+
+## Deploy
+
+It is a plain static site, so any static host works:
+
+- **Vercel**: Add New → Project → import this repository → Framework preset *Other*, no build command → Deploy.
+- **Netlify**: drag the folder onto https://app.netlify.com/drop.
+- **GitHub Pages**: Settings → Pages → Deploy from a branch → `main`, `/ (root)`. The `.nojekyll` file is already here.
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| `index.html`, `app.js`, `style.css` | Coordinator command centre: all pages, menus and theme |
+| `engine.js` | Coordination engine: needs, priority score, matching, routing, simulation |
+| `comms.js`, `lang.js`, `i18n.js` | Text-message reader and replies; Indian languages; page language switcher |
+| `data.js`, `citykit.js`, `cities/` | Sample scenarios and the nine real city maps |
+| `map.js`, `traffic.js` | Map drawing and time-of-day traffic |
+| `sim3d.js`, `vendor/three.min.js` | 3D walk-throughs |
+| `drill.js`, `drill-ui.js`, `drill-kid.js`, `india.js` | Practice drill, mock drill kit, map of India |
+| `race.js`, `study.js`, `study-core.js` | Race page and user study kit |
+| `feeds.js`, `world.js`, `world-ui.js`, `cap.js`, `proof.js` | Live world feeds, CAP alerts, "how we heard / how we know it's over" |
+| `results.js`, `results-ui.js` | Experiment results and the Results page charts |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Install as an app, offline cache |
+
+## License and data
+
+- Code: MIT (see `package.json`).
+- three.js: MIT (`public/vendor/three-LICENSE.txt`).
+- Map data: © Overture Maps Foundation and © OpenStreetMap contributors (ODbL); Natural Earth (public domain).
+- Live feeds: USGS, GDACS, Open-Meteo and TomTom, under their own terms.
+- Every emergency, team, phone number and message in the scenarios is simulated sample data.

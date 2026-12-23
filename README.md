@@ -10,7 +10,7 @@
 
 EDI project, CS-C Group 10, Vishwakarma Institute of Technology, Pune.
 
-**Live demo:** https://claude.ai/artifact/NvXgaVLTgi16nScLh6ksNK (runs in the browser, no sign-in)
+**Live demo:** https://rescuesync-site1.vercel.app (runs in the browser, no sign-in). Mirror: https://claude.ai/artifact/NvXgaVLTgi16nScLh6ksNK
 
 ## Contents
 

@@ -48,12 +48,19 @@
   // ---------- optional: replies written by Claude (api/chat on the Vercel site, when an API key is set) ----------
   // The built-in call handler always writes a reply first; Claude rewrites it with the same facts. If the
   // function is missing, slow or fails, the built-in reply is sent as it is.
-  let aiOk = null, typing = false;
+  // Two optional writers, tried in order: Claude through the site's own api/chat (needs an API key on Vercel),
+  // then the free Cloudflare Workers AI worker (tools/rescuesync-ai-worker.js, no key). Neither? Built-in replies.
+  const WORKER_URL = 'https://rescuesync-ai.chinmay-k1708.workers.dev';
+  let aiUrl = null, aiChecked = false, typing = false;
+  async function ready(url) {
+    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch(url, { signal: c.signal }); clearTimeout(t); return r.ok && !!(await r.json()).ready; } catch (e) { return false; }
+  }
   async function aiReady() {
-    if (aiOk !== null) return aiOk;
-    if (A.mode === 'live' || !/^https?:$/.test(location.protocol)) return (aiOk = false);
-    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch('api/chat', { signal: c.signal }); clearTimeout(t); aiOk = r.ok && !!(await r.json()).ready; } catch (e) { aiOk = false; }
-    return aiOk;
+    if (aiChecked) return !!aiUrl;
+    aiChecked = true;
+    if (A.mode === 'live' || !/^https?:$/.test(location.protocol)) return false;
+    for (const url of ['api/chat', WORKER_URL]) if (url && await ready(url)) { aiUrl = url; break; }
+    return !!aiUrl;
   }
   function facts(thId) {
     const v = A.V, th = v.threads.find(t => t.id === thId), i = th && th.incident && v.incidents.find(x => x.id === th.incident);
@@ -66,7 +73,7 @@
     const messages = th.msgs.map(m => ({ role: m.dir === 'in' ? 'user' : 'assistant', text: m.text }));
     try {
       const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
-      const r = await fetch('api/chat', { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, facts: facts(thId), draft }) });
+      const r = await fetch(aiUrl, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, facts: facts(thId), draft }) });
       clearTimeout(t);
       const j = await r.json();
       return r.ok && j.reply ? j.reply : null;

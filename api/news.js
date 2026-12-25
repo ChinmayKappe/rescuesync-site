@@ -8,7 +8,9 @@ const CITIES = {
   pcmc: { name: 'Pimpri-Chinchwad', q: '"Pimpri Chinchwad" OR PCMC OR Pimpri OR Chinchwad OR Hinjewadi OR Bhosari OR Chakan' },
   mumbai: { name: 'Mumbai', q: 'Mumbai OR BMC' },
 };
-const WHAT = '(fire OR blaze OR collapse OR flood OR waterlogging OR accident OR crash OR "gas leak" OR explosion OR blast OR drowned OR landslide OR "tree fall" OR rescued OR NDRF OR "fire brigade")';
+// two searches per city, so one busy kind of news doesn't crowd out the rest
+const WHAT = ['(fire OR blaze OR "gas leak" OR cylinder OR explosion OR blast OR "fire brigade")',
+  '(collapse OR flood OR waterlogging OR accident OR crash OR drowned OR landslide OR "tree fall" OR rescued OR NDRF)'];
 
 // established outlets only (as Google News names them)
 const OUTLETS = /^(the )?(times of india|hindustan times|indian express|the hindu|ndtv|india today|news18|mid-day|mid day|free press journal|pune mirror|mumbai mirror|lokmat times|lokmat|punekar news|deccan herald|etv bharat|the print|theprint|business standard|press trust of india|pti|ani|scroll|the quint|moneycontrol|economic times|the economic times|zee news|abp live|republic world|dna india|loksatta|maharashtra times|sakal|tv9 marathi|the free press journal)\b/i;
@@ -49,7 +51,7 @@ function parse(xml) {
 }
 
 const words = t => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 3));
-const same = (a, b) => { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(1, Math.min(A.size, B.size)) > 0.6; };
+const same = (a, b, cut = 0.6) => { const A = words(a), B = words(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(1, Math.min(A.size, B.size)) > cut; };
 
 function cityOf(title, asked) {
   if (PCMC.test(title)) return 'pcmc';
@@ -71,7 +73,7 @@ function pick(raw, days = 14) {
     const city = cityOf(it.title, it.asked); if (!city) continue;
     const kind = (KIND.find(([, re]) => re.test(it.title)) || ['other'])[0], spots = places(it.title);
     // the same emergency from several outlets: similar words, or the same kind at the same place within a day
-    if (kept.some(k => same(k.title, it.title) || (k.city === city && Math.abs(k.time - it.time) < 864e5 && k.spots.some(x => spots.includes(x)) && (k.kind === kind || [k.kind, kind].every(x => x === 'fire' || x === 'gas'))))) continue;
+    if (kept.some(k => same(k.title, it.title) || (k.city === city && k.kind === kind && Math.abs(k.time - it.time) < 864e5 && same(k.title, it.title, 0.5)) || (k.city === city && Math.abs(k.time - it.time) < 864e5 && k.spots.some(x => spots.includes(x)) && (k.kind === kind || [k.kind, kind].every(x => x === 'fire' || x === 'gas'))))) continue;
     kept.push({ id: 'n' + kept.length, title: it.title, city, cityName: CITIES[city].name, kind, source: it.source, url: it.link, time: it.time, spots });
     if (kept.length >= 40) break;
   }
@@ -80,8 +82,8 @@ function pick(raw, days = 14) {
 
 async function getNews(fetchImpl = fetch) {
   const raw = [], errors = [];
-  await Promise.all(Object.entries(CITIES).map(async ([key, c]) => {
-    const q = encodeURIComponent(`(${c.q}) ${WHAT} when:14d`);
+  await Promise.all(Object.entries(CITIES).flatMap(([key, c]) => WHAT.map(w => [key, c, w])).map(async ([key, c, w]) => {
+    const q = encodeURIComponent(`(${c.q}) ${w} when:14d`);
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
       const r = await fetchImpl(`https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`, { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RescueSyncNews/1.0)' } });

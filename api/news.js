@@ -16,17 +16,18 @@ const WHAT = ['(fire OR blaze OR "gas leak" OR cylinder OR explosion OR blast OR
 const OUTLETS = /^(the )?(times of india|hindustan times|indian express|the hindu|ndtv|india today|news18|mid-day|mid day|free press journal|pune mirror|mumbai mirror|lokmat times|lokmat|punekar news|deccan herald|etv bharat|the print|theprint|business standard|press trust of india|pti|ani|scroll|the quint|moneycontrol|economic times|the economic times|zee news|abp live|republic world|dna india|loksatta|maharashtra times|sakal|tv9 marathi|the free press journal)\b/i;
 
 // a real incident, not a plan, a drill, sport or politics
-const INCIDENT = /\b(fire|blaze|gutted|charred|collaps\w*|caved?[- ]in|flood\w*|waterlog\w*|inundat\w*|deluge|accident|crash\w*|collid\w*|run over|mowed|overturn\w*|gas leak|cylinder (blast|explosion)|explosion|blast|drown\w*|landslide|landslip|tree (fall|falls|fell|collapse)|uprooted|electrocut\w*|stampede|rescued?|rescue operation|ndrf|fire brigade|fire tenders?|short circuit|trapped|wall collapse|slab collapse)\b/i;
-const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|playing with fire|play with fire|line of fire|fire up|firing|fire(d)? (at|on) (the )?(govt|government|bmc|pmc|pcmc|centre|state)|fires? back|open(s|ed)? fire|shooter|shooting|shots? fired|gun\w*|firing|arrested|crime|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
-
+const INCIDENT = /\b(fire|blaze|gutted|charred|catches fire|caught fire|collaps\w*|caved?[- ]in|flood(ed|ing|s)?|waterlog\w*|inundat\w*|deluge|accident|crash(es|ed)?|collid\w*|run over|mowed down|overturn\w*|gas leak|cylinder (blast|explosion|explodes|exploded)|explo(sion|des|ded)|blast|drown\w*|landslide|landslip|tree (fall|falls|fell|crash\w*|collaps\w*)|uprooted|electrocut\w*|stampede|short circuit)\b/i;
+const NOT = /\b(mock drill|drill|preparedness|awareness|audit\w*|safety (week|measures|norms|overhaul)|plan(s|ned)?|budget|policy|tender|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|football|league|victory|goal|fc|box office|film|movie|trailer|actor|actress|celebrity|stage|concert|sunburn|show|festival|review|opinion|editorial|explained|how to|tips|quiz|anniversary|years after|years ago|ceasefire|under fire|playing with fire|play with fire|line of fire|fire up|firing|open(s|ed)? fire|shooter|shooting|shots? fired|gun\w*|arrested|crime|murder|stabb\w*|shot dead|robbery|rape|assault|racket|court|bail|verdict|mact|awards?|compensation|donat\w*|organs?|panel|flags|fine[ds]?|penalty|probe|inquiry|recommends|report says|experts?|blame\w*|crisis|sop|propos\w*|suggestions|seeks|demands?|directs?|mla|mp|minister|bjp|congress|ncp|sena|mns|barriers?|demolish\w*|encroachment\w*|crore|celebrat\w*|fans|wins|winner|bigg boss|rally|protest|quick take|roundup|live updates|top news|headlines|snake|leopard|python|dog|cat|bird|monkey|missing)\b/i;
+// a headline that names another city is about that city, even if Mumbai or Pune is mentioned too
+const ELSEWHERE = /\b(hyderabad|delhi|nagpur|nashik|igatpuri|samruddhi|bengaluru|bangalore|kolkata|chennai|jaipur|ahmedabad|surat|gujarat|goa|kolhapur|satara|sangli|aurangabad|sambhajinagar|malaysia|dubai)\b/i;
 const PCMC = /\b(pimpri|chinchwad|pcmc|hinjewadi|hinjawadi|bhosari|chakan|wakad|moshi|akurdi|nigdi|ravet|tathawade|punawale|dighi|talawade|chikhli|thergaon|sangvi|dapodi|kasarwadi)\b/i;
 const PUNE = /\b(pune|pmc|kothrud|hadapsar|katraj|swargate|shivajinagar|deccan|yerawada|yerwada|kondhwa|wagholi|kharadi|viman nagar|baner|aundh|warje|sinhagad|bibwewadi|camp|kalyani nagar|koregaon park|hingne|dhayari|undri|mundhwa|lohegaon|pashan|sus)\b/i;
 const MUMBAI = /\b(mumbai|bmc|andheri|bandra|borivali|dadar|kurla|ghatkopar|malad|goregaon|kandivali|dahisar|mulund|bhandup|vikhroli|chembur|powai|worli|colaba|byculla|sion|matunga|santacruz|vile parle|jogeshwari|juhu|versova|lower parel|parel|mahim|grant road|girgaon|kalbadevi|dharavi|govandi|mankhurd|wadala|marine drive|cst|churchgate)\b/i;
 
-const OUTSIDE = /\b(navi mumbai|thane|dombivali|dombivli|kalyan|panvel|vasai|virar|bhiwandi|ulhasnagar|ambernath|badlapur|mira road|bhayandar|palghar|raigad|lonavala|khandala)\b/i;
+const OUTSIDE = /\b(navi mumbai|thane\w*|dombivali|dombivli|kalyan|panvel|vasai|virar|bhiwandi|ulhasnagar|ambernath|badlapur|mira road|bhayandar|palghar|raigad|lonavala|khandala)\b/i;
 
 const KIND = [
-  ['tree', /\b(tree (fall|falls|fell|collapse)|uprooted)\b/i],
+  ['tree', /\b(tree (fall|falls|fell|crash\w*|collaps\w*)|uprooted)\b/i],
   ['fire', /\b(fire|blaze|gutted|charred|short circuit|fire tenders?|fire brigade)\b/i],
   ['collapse', /\b(collaps\w*|caved?[- ]in|slab|wall)\b/i],
   ['flood', /\b(flood\w*|waterlog\w*|inundat\w*|deluge|landslide|landslip|rain)\b/i],
@@ -69,7 +70,7 @@ function pick(raw, days = 14) {
   for (const it of raw.sort((a, b) => b.time - a.time)) {
     if (!it.title || !it.link || it.time < since || it.time > Date.now() + 36e5) continue;
     if (!OUTLETS.test(it.source)) continue;
-    if (!INCIDENT.test(it.title) || NOT.test(it.title)) continue;
+    if (!INCIDENT.test(it.title) || NOT.test(it.title) || ELSEWHERE.test(it.title)) continue;
     const city = cityOf(it.title, it.asked); if (!city) continue;
     const kind = (KIND.find(([, re]) => re.test(it.title)) || ['other'])[0], spots = places(it.title);
     // the same emergency from several outlets: similar words, or the same kind at the same place within a day

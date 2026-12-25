@@ -7,7 +7,7 @@
   const LEVEL = { red: '#c8261e', orange: '#e07a1f', yellow: '#d6a91c', green: '#3f8f5f' };
   const cities = () => (self.RS_CITY_LIST || []);
   const RAIN_CITIES = ['pune', 'mumbai'];
-  const NEWS_KIND = { fire: ['🔥', 'Fire'], collapse: ['🏚️', 'Collapse'], flood: ['🌊', 'Flood or heavy rain'], accident: ['🚗', 'Accident'], gas: ['💥', 'Gas leak or blast'], tree: ['🌳', 'Tree fall'], water: ['🛟', 'Drowning'], other: ['⚠️', 'Emergency'] };
+  const NEWS_KIND = { fire: ['🔥', 'Fire'], collapse: ['🏚️', 'Collapse'], flood: ['🌊', 'Flood, rain or landslide'], accident: ['🚗', 'Accident'], gas: ['💥', 'Gas leak or blast'], tree: ['🌳', 'Tree fall'], water: ['🛟', 'Drowning'], other: ['⚠️', 'Emergency'] };
   let feeds = { usgs: null, gdacs: null }, weather = {}, loading = null, shown = false;
   let news = null, newsAt = 0, newsBusy = false, city = 'all';
 

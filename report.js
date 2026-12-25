@@ -158,8 +158,9 @@
     $('rpReply').hidden = !th; $('rpNew').hidden = !th;
     $('rpChatSub').textContent = th ? `${th.name || 'You'} · ${th.via || 'SMS'} · demo` : 'Your conversation appears here';
     if (th) {
+      const mb = $('rpMsgs'), oldN = mb.children.length, oldTop = mb.scrollTop, atEnd = mb.scrollHeight - mb.scrollTop - mb.clientHeight < 40;
       $('rpMsgs').innerHTML = th.msgs.map(m => `<div class="kd-bub ${m.dir === 'in' ? 'out' : 'in'}"><small>${m.dir === 'in' ? 'You' : '🛟 Control room'}</small>${esc(clean(m.text))}<span class="kd-at">${esc(m.at || '')}${m.dir === 'in' ? ' ✓✓' : ''}</span></div>`).join('') + (typing ? '<div class="kd-bub in rp-typing"><small>🛟 Control room</small>typing…</div>' : '');
-      $('rpMsgs').scrollTop = $('rpMsgs').scrollHeight;
+      mb.scrollTop = mb.children.length !== oldN && atEnd ? mb.scrollHeight : oldTop;
     }
   }
   self.RSReport = { update };

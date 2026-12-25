@@ -531,24 +531,19 @@
 <!-- ================= WORLD ================= -->
 <section data-view="world" id="view-world" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>The world right now</h1><p class="sec-lede">Live earthquakes from the USGS, disaster alerts from GDACS (the United Nations and European Commission alert system) and the rain outlook for every RescueSync city. An alert near a city is one more way we hear of an emergency, often before the first phone call.</p></div></div>
-    <div class="wstatus" id="worldStatus"></div>
-    <div class="wsum" id="worldSum"></div>
-    <div class="wgrid">
-      <figure class="wmapbox">
-        <div class="seg" id="worldFilter" role="group" aria-label="Show">
-          <button type="button" data-f="all" class="on">All</button><button type="button" data-f="quake">Earthquakes</button><button type="button" data-f="flood">Floods</button><button type="button" data-f="storm">Cyclones</button><button type="button" data-f="volcano">Volcanoes</button><button type="button" data-f="wildfire">Wildfires</button>
-        </div>
-        <svg id="worldMap" viewBox="0 22 1000 400" role="img" aria-label="World map of current earthquakes and disaster alerts, with the RescueSync cities"></svg>
-        <div class="wtip" id="worldTip" hidden></div>
-        <figcaption class="wlegend"><span><i style="background:#3f8f5f"></i>Green</span><span><i style="background:#d6a91c"></i>Yellow</span><span><i style="background:#e07a1f"></i>Orange</span><span><i style="background:#c8261e"></i>Red alert</span><span><i class="ring"></i>Circle size: magnitude</span><span><i class="city"></i>RescueSync city</span></figcaption>
-      </figure>
-      <aside class="wside"><h2>Latest alerts</h2><ol class="wlist" id="worldList"></ol></aside>
+    <div class="ph"><div><h1>Emergency news: Pune, PCMC and Mumbai</h1><p class="sec-lede">Fires, building collapses, floods, accidents and rescues reported in the past 7 days by established news outlets. Each item links to the original article. RescueSync only collects these headlines; it does not check them itself.</p></div></div>
+    <div class="nbar">
+      <div class="seg" id="newsFilter" role="group" aria-label="City">
+        <button type="button" data-c="all" class="on">All</button><button type="button" data-c="pune">Pune</button><button type="button" data-c="pcmc">Pimpri-Chinchwad</button><button type="button" data-c="mumbai">Mumbai</button>
+      </div>
+      <span class="nstatus" id="newsStatus"></span>
     </div>
-    <h2 class="sec2">Weather watch for our cities</h2>
-    <p class="sec-lede">Three-day rain forecast and river flow from Open-Meteo, judged with the India Meteorological Department's words: heavy rain is 64.5 mm or more in a day. A warning is the time to move boats and pumps closer, before anyone calls.</p>
+    <div class="wsum nsum" id="newsSum"></div>
+    <ol class="nlist" id="newsList"></ol>
+    <h2 class="sec2">Rain watch</h2>
+    <p class="sec-lede">Three-day rain forecast from Open-Meteo, judged with the India Meteorological Department's words: heavy rain is 64.5 mm or more in a day.</p>
     <div class="wcities" id="worldCities"></div>
-    <p class="muted">Sources: USGS Earthquake Hazards Program (public domain), GDACS, Open-Meteo (CC BY 4.0), world map from Natural Earth. When a feed can't be reached from this page, example alerts are shown and marked as examples.</p>
+    <p class="muted small">Sources: headlines from Google News, kept only from established outlets (such as The Times of India, Hindustan Times, The Indian Express, Mid-day, Pune Mirror, Lokmat Times and NDTV) and only when the headline names a place in Pune, Pimpri-Chinchwad or Mumbai. Weather from Open-Meteo (CC BY 4.0). In a real emergency, call 112.</p>
   </div>
 </section>
 

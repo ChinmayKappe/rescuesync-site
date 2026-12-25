@@ -242,8 +242,12 @@
     if (key === lastKey) return;
     lastKey = key;
     const focus = document.activeElement && $('kdStory').contains(document.activeElement);
+    // keep the reader's place in the chat: jump to the end only for a new message when they were already at the end
+    const old = $('kdMsgs'), oldTop = old ? old.scrollTop : 0, oldN = old ? old.children.length : 0,
+      atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 40;
     $('kdStory').innerHTML = story();
-    const box = $('kdMsgs'); if (box) box.scrollTop = box.scrollHeight;
+    const box = $('kdMsgs');
+    if (box) { box.style.scrollBehavior = 'auto'; box.scrollTop = box.children.length > oldN && atEnd ? box.scrollHeight : oldTop; box.style.scrollBehavior = ''; }
     $('kdReport').hidden = !mine.length;
     if (focus) { const b = $('kdStory').querySelector('.kd-go, .kd-yn button, .kd-done .primary'); if (b) b.focus({ preventScroll: true }); }
   }

@@ -22,7 +22,7 @@ const PAGES = [
   { id: 'home', name: 'Home', desc: 'Project overview and live summary', ic: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
   { id: 'command', name: 'Command centre', desc: 'Live map and what to do next', sim: true, ic: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>' },
   { id: 'sim', name: '3D Simulation', desc: 'Fire, earthquake and flood, step by step in 3D', ic: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>' },
-  { id: 'world', name: 'Live alerts', desc: 'Earthquakes, disaster alerts and weather right now', ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>' },
+  { id: 'world', name: 'Live alerts', desc: 'Emergency news for Pune, PCMC and Mumbai, and the rain watch', ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>' },
   { id: 'messages', name: 'Texts', desc: 'Messages from the public, read automatically', sim: true, ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' },
   { id: 'incidents', name: 'Incidents', desc: 'Every emergency, and report a new one', sim: true, ic: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' },
   { id: 'teams', name: 'Teams', desc: 'Rescue teams, ambulances and beds', sim: true, ic: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>' },
@@ -778,7 +778,7 @@ function renderWatch() {
   if (key === watchKey) return; watchKey = key;
   $('watch').hidden = !w || !w.length;
   if (!w || !w.length) return;
-  $('watch').innerHTML = `<span class="wh">${svgI('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>')}Watch</span><ul>${w.map(x => `<li style="--c:${{ red: '#c8261e', orange: '#e07a1f', yellow: '#b8860b' }[x.level] || '#3f8f5f'}">${esc(x.text)}${x.alert && x.alert.km < 150 ? ` <button type="button" data-addalert="${esc(x.alert.id)}">Add to the live map</button>` : ''}${x.drill && x.drill !== V.key ? ` <button type="button" data-drill="${esc(x.drill)}">Run the drill</button>` : ''}</li>`).join('')}</ul><a href="#world">World view</a>`;
+  $('watch').innerHTML = `<span class="wh">${svgI('<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>')}Watch</span><ul>${w.map(x => `<li style="--c:${{ red: '#c8261e', orange: '#e07a1f', yellow: '#b8860b' }[x.level] || '#3f8f5f'}">${esc(x.text)}${x.alert && x.alert.km < 150 ? ` <button type="button" data-addalert="${esc(x.alert.id)}">Add to the live map</button>` : ''}${x.drill && x.drill !== V.key ? ` <button type="button" data-drill="${esc(x.drill)}">Run the drill</button>` : ''}</li>`).join('')}</ul><a href="#world">Live alerts</a>`;
 }
 // an official alert inside the city becomes an incident: crews check the area it names
 $('watch').addEventListener('click', e => {

@@ -1,0 +1,8 @@
+{
+  "name": "rescuesync-site",
+  "private": true,
+  "description": "RescueSync website: static files plus one optional serverless function (api/chat.js)",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

@@ -6,6 +6,7 @@
   else root.RSComms = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const L = typeof RSLang !== 'undefined' ? RSLang : typeof require === 'function' ? require('./lang.js') : null;
+  const CH = typeof RSCallHandler !== 'undefined' ? RSCallHandler : typeof require === 'function' ? require('./callhandler.js') : null;
   const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const pick = (arr, seed) => arr[hash(seed) % arr.length];
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -208,7 +209,7 @@
   // "Mr. Kulkarni" stays whole; "Riya Deshpande" becomes "Riya"
   const name1 = n => !n ? '' : /^(mr|mrs|ms|dr|prof)\.?$/i.test(n.split(' ')[0]) ? n.split(' ').slice(0, 2).join(' ') : n.split(' ')[0];
   const tidy = s => s.replace(/\s+/g, ' ').replace(/([.!?]) ([a-z])/g, (m, a, b) => a + ' ' + b.toUpperCase()).trim();
-  const hi = (n, seed) => n ? pick([`Hi ${name1(n)}, `, `${name1(n)}, `, `Thanks ${name1(n)}. `], seed) : pick(['Hi, ', 'Thank you. ', ''], seed);
+  const hi = (n, seed) => n ? pick([`Hi ${name1(n)}, `, `${name1(n)}, `, `Thanks ${name1(n)}. `], seed) : pick(['Thank you. ', ''], seed);
   const first = th => !th.msgs.some(m => m.dir === 'out');
   // the first reply introduces the control room; later ones just answer
   const open = (th, seed) => first(th) ? (th.name ? `Hi ${name1(th.name)}, this is the RescueSync control room. ` : 'This is the RescueSync control room. ') : hi(th.name, seed);
@@ -238,7 +239,7 @@
   const reply = {
     askWhere: (th, seed) => LR(th) ? local.askWhere(th) : tidy(`${open(th, seed)}We have your message. Where exactly are you? A street name, building or landmark near you helps us send the right team.`),
     askWhat: (th, seed) => LR(th) ? local.askWhat(th) : tidy(`${open(th, seed)}We have your location. What's happening there, and how many people are with you?`),
-    logged(th, p, inc, merged, seed, coming) {
+    logged(th, p, inc, merged, seed, coming, noTip) {
       if (LR(th)) return local.logged(th, p, merged, coming);
       const what = p.type === 'trapped' ? 'people trapped' : TYPE_TXT[p.type];
       const where = p.place && !/^near /.test(p.place.label) && p.place.prec !== 'street' ? ` at ${p.place.label}` : p.place?.prec === 'street' ? ` on ${p.place.label}` : '';
@@ -250,7 +251,7 @@
           `got it. ${cap(what)}${where} is on our board and we're sending help.`], seed);
       const ask = p.estimated && p.self && !p.injured ? ' How many people are with you?' : p.kids && p.self ? ' Keep the children close to you.' : '';
       const now = coming ? ' ' + coming : '';
-      return tidy(`${open(th, seed)}${head}${now} ${tip(p, seed)}${ask}`);
+      return tidy(`${open(th, seed)}${head}${now} ${noTip ? '' : tip(p, seed)}${noTip ? '' : ask}`);
     },
     updated: (th, seed) => LR(th) ? LR(th).updated : pick([`Got it${th.name ? ', ' + name1(th.name) : ''}. I've passed that on to the crew. Hang in there.`, 'Thanks, that helps. The crew has the update.', 'Understood, we\'ve updated the crew. Stay where you are if it\'s safe.'], seed),
     onTheWay: (team, eta, seed, lang) => L && L.R[lang] ? L.R[lang].onTheWay(team, eta) : pick([`${team} is on the way, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming: ${team} is about ${eta} min away.`], seed),
@@ -304,5 +305,5 @@
   // words worth matching against incident titles when a message could fit more than one incident
   const hints = text => (String(text).toLowerCase().match(/\b(kitchen|balcon\w*|lobby|reception|stair\w*|corridor|car ?park|parking|roof\w*|terrace|bridge|clinic|school|playground|wall|market|bus|office|lift|east|west|north|south|underpass|substation|flyover|lane|colony|camp)\b/g) || []).map(w => w.replace(/s$|ies$|ys$/, '').slice(0, 5));
   const mask = p => { const d = String(p).replace(/[^\d+]/g, ''); return d.length > 6 ? d.slice(0, 3) + ' ' + d.slice(3, 8) + ' •••' + d.slice(-2) : p; };
-  return { lang: t => L ? L.lang(String(t || '')) : 'en', parse, title, reply, radio, isThanks, isSafe, stillNeed, mask, hints, TYPE_TXT };
+  return { CH, lang: t => L ? L.lang(String(t || '')) : 'en', parse, title, reply, radio, isThanks, isSafe, stillNeed, mask, hints, TYPE_TXT };
 });

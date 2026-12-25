@@ -22,7 +22,7 @@ const PAGES = [
   { id: 'home', name: 'Home', desc: 'Project overview and live summary', ic: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>' },
   { id: 'command', name: 'Command centre', desc: 'Live map and what to do next', sim: true, ic: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>' },
   { id: 'sim', name: '3D Simulation', desc: 'Fire, earthquake and flood, step by step in 3D', ic: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>' },
-  { id: 'world', name: 'World', desc: 'Live earthquakes, disaster alerts and weather', ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>' },
+  { id: 'world', name: 'Live alerts', desc: 'Earthquakes, disaster alerts and weather right now', ic: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>' },
   { id: 'messages', name: 'Texts', desc: 'Messages from the public, read automatically', sim: true, ic: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>' },
   { id: 'incidents', name: 'Incidents', desc: 'Every emergency, and report a new one', sim: true, ic: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>' },
   { id: 'teams', name: 'Teams', desc: 'Rescue teams, ambulances and beds', sim: true, ic: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/>' },
@@ -42,17 +42,17 @@ const PG = Object.fromEntries(PAGES.map(p => [p.id, p]));
 // demo accounts: each sees only the pages for its job. The public reports emergencies and practises;
 // the control room runs the operation; ambulance and fire & rescue services get alerts, jobs and their own teams
 const ACCOUNTS = {
-  public: { name: 'Public user', icon: '🙋', who: 'Anyone who sees an emergency', does: 'Report an emergency, practise in the mock drill, learn how it works',
-    top: ['home', 'report'], groups: [{ id: 'learn', name: 'Learn', pages: ['drill', 'sim', 'world', 'how', 'results'] }, { id: 'project', name: 'Project', pages: ['about'] }] },
+  public: { name: 'Public user', icon: '🙋', who: 'Anyone who sees an emergency', does: 'Report an emergency, see what to do while help comes, practise in the mock drill',
+    top: ['home', 'report', 'drill', 'world', 'about'], groups: [] },
   control: { name: 'Control room', icon: '🖥️', who: 'Emergency coordinators', does: 'See every emergency, approve dispatches, run scenarios and drills',
     top: ['home'], groups: [
       { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
-      { id: 'explore', name: 'Explore', pages: ['race', 'sim', 'scenarios', 'how', 'results'] },
+      { id: 'explore', name: 'Demo & results', pages: ['scenarios', 'sim', 'race', 'how', 'results'] },
       { id: 'project', name: 'Project', pages: ['drill', 'downloads', 'about'] }] },
   ambulance: { name: 'Ambulance service', icon: '🚑', org: 'City Ambulance Service', kinds: ['medical'], who: 'Ambulance service provider', does: 'Alerts for injured people, routes ranked by urgency, your ambulances and their jobs',
-    top: ['provider'], groups: [{ id: 'more', name: 'More', pages: ['world', 'drill', 'about'] }] },
+    top: ['provider', 'world', 'about'], groups: [] },
   rescue: { name: 'Fire & rescue service', icon: '🚒', org: 'Fire & Rescue Services', kinds: ['fire', 'rescue', 'boat'], who: 'Fire brigade and rescue team provider', does: 'Alerts for fires, collapses and floods, routes ranked by urgency, your engines, squads and boats',
-    top: ['provider'], groups: [{ id: 'more', name: 'More', pages: ['world', 'drill', 'about'] }] },
+    top: ['provider', 'world', 'about'], groups: [] },
 };
 for (const a of Object.values(ACCOUNTS)) { a.pages = [...a.top, ...a.groups.flatMap(g => g.pages)]; a.start = a.top[0]; }
 let acct = (() => { try { const k = new URLSearchParams(location.search).get('as') || localStorage.getItem('rescuesync-acct'); return ACCOUNTS[k] ? k : 'public'; } catch (e) { return 'public'; } })();
@@ -584,13 +584,6 @@ const chartRO = new ResizeObserver(() => V && drawChart());
 chartRO.observe($('chart'));
 
 // ---------- home ----------
-const PROBLEMS = [
-  ['#c8371e', 'Many disasters, one system', 'Fires, earthquakes, floods, building collapses and road accidents all use the same coordination board.', '<path d="M12 3c3 4 6 6.5 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5.5 2 1.5 3 3 3-1-3 0-6 1-8.5z"/>'],
-  ['#b8660f', 'Scattered information', 'Calls, field teams, alarms and social media report the same event differently. Duplicates are merged automatically.', '<path d="M4 5h16v10H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'],
-  ['#2f6b4f', 'A situation that keeps changing', 'Fire spreads, water rises, aftershocks strike. Scores and advice are recalculated every simulated minute.', '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>'],
-  ['#2b4a8a', 'Never enough teams', 'Teams go to the most urgent unmet need first. When no team is free, the gap is flagged so mutual aid can be requested.', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 8v6M14 11h6"/>'],
-];
-$('problemCards').innerHTML = PROBLEMS.map(([c, t, d, ic]) => `<div class="pcard"><span class="pic" style="background:${c}">${svgI(ic).replace('class="ic"', 'width="26" height="26"')}</span><h3>${t}</h3><p>${d}</p></div>`).join('');
 $('steps').innerHTML = [['Collect', 'Reports from calls, texts, field teams, alarms and social media arrive on one live map.'], ['Merge', 'A report close to an open incident of the same kind joins it instead of creating a duplicate.'],
   ['Rank', 'Each incident gets a 0–100 priority from hazard, people at risk, injuries, worsening and waiting time.'], ['Match', 'The free team of the right kind that is quickest by road goes to the highest unmet need. Gaps are flagged.']]
   .map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join('');
@@ -952,7 +945,7 @@ function endTour() { tourOn = false; tourEl?.classList.remove('tour-hi'); $('tou
 $('tourNext').addEventListener('click', () => { if (tourAt === TOUR.length - 1) return endTour(); tourAt++; tourShow(); });
 $('tourBack').addEventListener('click', () => { if (tourAt) { tourAt--; tourShow(); } });
 $('tourSkip').addEventListener('click', endTour);
-for (const id of ['tourBtn', 'heroTour', 'drawerTour']) $(id).addEventListener('click', startTour);
+for (const id of ['heroTour', 'drawerTour']) $(id)?.addEventListener('click', startTour);
 
 // ---------- boot ----------
 route();

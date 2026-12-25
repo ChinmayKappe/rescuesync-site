@@ -72,10 +72,12 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 - **Official alerts**: live USGS earthquakes, UN/EU GDACS alerts, Open-Meteo rain warnings, and CAP 1.1/1.2 alerts in and out.
 
 ### People and roles
+- **Call-handler chat** on the public Report page, written like a 112 / 999 / 911 call taker: it answers the question first (how long, what do I do, are you a person), gives numbered first-aid steps for what is happening (CPR, bleeding, burns, choking, fire, flood, earthquake, gas and more), asks one question at a time, and never sends the same reply twice. "We are safe" gets a closing message that fits the emergency; "we still need help" reopens the case, sends a team back and gives the steps for the new problem.
+- **Optional Claude replies**: on the Vercel site, if the owner adds an `ANTHROPIC_API_KEY`, the function `api/chat.js` has Claude rewrite each reply with the same facts (teams, arrival times, roads). Without a key, or if the call fails, the built-in call handler answers, so the site always works.
 - **Demo accounts** (switch from the header, no password): each one sees only the pages for its job.
-  - **Public user**: report an emergency like a text message, mark the spot on the map, follow the reply and the progress of the help; the mock drill and the learning pages. No control-room pages.
+  - **Public user**: a simple home page (report button, emergency numbers, what to do while you wait), report an emergency like a text message, mark the spot on the map, chat with the control room and follow the help on the map; the mock drill and live alerts. No control-room pages.
   - **Control room**: everything: command centre, texts, incidents, teams, scenarios, race and downloads.
-  - **Ambulance service** and **Fire & rescue service**: a dashboard with notifications of new emergencies that need their kind of team, the jobs ranked most urgent first with the best team, its road route (roads, km, drive minutes) and a Deploy button, their own teams with where each one is and what it is doing (mark arrived, job done), and the work waiting for a free team.
+  - **Ambulance service** and **Fire & rescue service**: only their dashboard, live alerts and about. The dashboard has with notifications of new emergencies that need their kind of team, the jobs ranked most urgent first with the best team, its road route (roads, km, drive minutes) and a Deploy button, their own teams with where each one is and what it is doing (mark arrived, job done), and the work waiting for a free team.
   - Open `/?as=ambulance` (or `public`, `control`, `rescue`) to start in an account.
 - **Responder screen** for field teams: route, arrived, job done, numbers from the scene.
 - **Hospital desk**: free beds, and confirming patients received.
@@ -137,8 +139,8 @@ Then open http://localhost:8080.
 
 It is a plain static site, so any static host works:
 
-- **Vercel**: Add New → Project → import this repository → Framework preset *Other*, no build command → Deploy.
-- **Netlify**: drag the folder onto https://app.netlify.com/drop.
+- **Vercel** (the live site): Add New → Project → import this repository → Framework preset *Other*, no build command → Deploy. Vercel also runs `api/chat.js`, the optional Claude replies for the Report chat. To turn them on: Project → Settings → Environment Variables → add `ANTHROPIC_API_KEY` (a key from console.anthropic.com), optionally `CHAT_MODEL` (default `claude-opus-5-6`), then redeploy. Set a monthly spend limit on the key. Without a key the site uses its built-in call handler.
+- **Netlify**: drag the folder onto https://app.netlify.com/drop (static only; the chat uses the built-in call handler).
 - **GitHub Pages**: Settings → Pages → Deploy from a branch → `main`, `/ (root)`. The `.nojekyll` file is already here.
 
 ## Project structure

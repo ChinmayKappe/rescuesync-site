@@ -322,7 +322,18 @@
   }
 
   // a static picture of the map (report picker, responder phone, message locations)
-  function draw(V, { sel, pick, place, focus } = {}) {
+  function draw(V, { sel, pick, place, focus, mine } = {}) {
+    // mine: the public reporter's view: their spot, their own emergency and the team coming to it, nobody else's
+    if (mine !== undefined) {
+      let h = DEFS + base(V.key, V.scenario, V.hospitals, true) + closures(V);
+      const i = mine && V.incidents.find(x => x.id === mine);
+      if (i) {
+        for (const t of V.teams.filter(t => t.target === i.id)) { const p = spot(V, t); h += `<g transform="translate(${p.x} ${p.y})">${teamBadge(t, V.kinds, true, true)}</g>`; }
+        if (i.status === 'open') h += pin(i, true, false);
+      }
+      if (place && !(i && i.status === 'open')) h += `<g><circle cx="${place.x}" cy="${place.y}" r="16" fill="#c8371e33" stroke="#c8371e" stroke-width="4" stroke-dasharray="5 4"/><path d="M${place.x - 26} ${place.y}h52M${place.x} ${place.y - 26}v52" stroke="#c8371e" stroke-width="3"/></g>`;
+      return h;
+    }
     let h = DEFS + base(V.key, V.scenario, V.hospitals) + jams(V) + closures(V);
     if (!pick) h += V.incidents.filter(i => i.status === 'open').map(fx).join('') + routes(V);
     h += resolved(V);

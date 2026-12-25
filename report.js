@@ -29,9 +29,10 @@
   // ---------- the map: tap to mark where you are ----------
   function drawMap() {
     if (!V) return;
-    const k = V.key + JSON.stringify(place);
+    const i = inc && V.incidents.find(x => x.id === inc);
+    const k = V.key + JSON.stringify(place) + (i ? JSON.stringify([i.status, V.teams.filter(t => t.target === i.id).map(t => [t.id, Math.round(t.x), Math.round(t.y)])]) : '');
     if (k === drawn) return; drawn = k;
-    $('rpMap').innerHTML = RSMap.draw(V, { pick: true, place });
+    $('rpMap').innerHTML = RSMap.draw(V, { mine: inc || null, place });
   }
   RSMap.interactive($('rpMap'), e => {
     if (!V) return;
@@ -44,16 +45,52 @@
     drawMap();
   });
 
+  // ---------- optional: replies written by Claude (api/chat on the Vercel site, when an API key is set) ----------
+  // The built-in call handler always writes a reply first; Claude rewrites it with the same facts. If the
+  // function is missing, slow or fails, the built-in reply is sent as it is.
+  let aiOk = null, typing = false;
+  async function aiReady() {
+    if (aiOk !== null) return aiOk;
+    if (A.mode === 'live' || !/^https?:$/.test(location.protocol)) return (aiOk = false);
+    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch('api/chat', { signal: c.signal }); clearTimeout(t); aiOk = r.ok && !!(await r.json()).ready; } catch (e) { aiOk = false; }
+    return aiOk;
+  }
+  function facts(thId) {
+    const v = A.V, th = v.threads.find(t => t.id === thId), i = th && th.incident && v.incidents.find(x => x.id === th.incident);
+    return { city: v.scenario.cityName || '', caller: th && th.name, waitingForDetails: !!(th && th.waiting),
+      emergency: i ? { title: i.title, type: i.type, peopleAtRisk: Math.round(i.people), injured: Math.round(i.injured), urgency: i.score, gettingWorse: !!i.trend, status: i.closed ? 'closed' : i.status } : null,
+      teams: i ? v.teams.filter(t => t.target === i.id).map(t => ({ name: t.name, kind: t.kind, status: t.status, etaMinutes: t.status === 'enroute' ? t.eta : 0, comingVia: t.via || null })) : [] };
+  }
+  async function aiWrite(thId, draft) {
+    const th = A.V.threads.find(t => t.id === thId); if (!th) return null;
+    const messages = th.msgs.map(m => ({ role: m.dir === 'in' ? 'user' : 'assistant', text: m.text }));
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+      const r = await fetch('api/chat', { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, facts: facts(thId), draft }) });
+      clearTimeout(t);
+      const j = await r.json();
+      return r.ok && j.reply ? j.reply : null;
+    } catch (e) { return null; }
+  }
+
   // ---------- send ----------
   async function send(text) {
     if (busy || !text.trim()) return;
     busy = true; $('rpSend').disabled = true;
-    const name = $('rpName').value.trim().slice(0, 40) || 'You';
+    const name = $('rpName').value.trim().slice(0, 40);
     store('rescuesync-name', $('rpName').value.trim());
     try {
-      const r = await act('sms', { from: phone, name, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}) });
+      const ai = await aiReady();
+      const r = await act('sms', { from: phone, name, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}), ...(ai ? { quiet: true } : {}) });
       const v = A.V, th = r && r.thread ? r.thread : (v.threads.find(t => t.name === name && t.msgs.some(m => m.text === text.trim())) || {}).id;
       if (th) thread = th;
+      if (ai && th && r && r.reply != null) {
+        typing = true; key = ''; update(A.V);
+        const better = r.reply ? await aiWrite(th, r.reply) : null;
+        typing = false;
+        const reply = better || r.reply;
+        if (reply) await act('smsReply', { thread: th, text: reply });
+      }
       if (A.V && !A.V.running) await act('control', { running: true });
     } finally { busy = false; $('rpSend').disabled = false; }
     key = ''; update(A.V);
@@ -85,19 +122,33 @@
     ];
     return `<ol class="rp-steps">${steps.map(([ic, t, ok]) => `<li class="${ok ? 'ok' : ''}"><span aria-hidden="true">${ok ? '✓' : ic}</span>${t}</li>`).join('')}</ol>`;
   }
+  // In the browser demo nobody sits in the control room, so the recommended team for this person's own
+  // emergency is approved after a short pause, as a coordinator would. With a live server, people decide.
+  let sendAt = 0, autoOn = false;
+  function autoSend(i) {
+    if (!i || i.status !== 'open' || A.mode === 'live' || V.teams.some(t => t.target === i.id)) { sendAt = 0; return; }
+    const r = V.recs.find(x => x.incident === i.id && x.team);
+    // every team is promised to other emergencies that nobody approves: let the demo run itself
+    if (!r) { if (!V.auto && !autoOn) { autoOn = true; act('control', { auto: true }).catch(() => {}); } return; }
+    if (!sendAt) { sendAt = Date.now() + 2500; return; }
+    if (Date.now() < sendAt) return;
+    sendAt = Date.now() + 8000;
+    act('dispatch', { teamId: r.team, incidentId: i.id }).catch(() => {});
+  }
   function update(v) {
     if (!v) return;
     V = v; drawMap();
     const th = thread && V.threads.find(t => t.id === thread);
     if (th && th.incident) inc = th.incident;
     const i = inc && V.incidents.find(x => x.id === inc);
+    autoSend(i);
     const k = JSON.stringify([thread, th && th.msgs.length, i && [i.score, i.closed, i.times, V.teams.filter(t => t.target === i.id).map(t => [t.id, t.status, t.eta])]]);
     if (k === key) return; key = k;
     $('rpStatus').innerHTML = status(i);
     $('rpReply').hidden = !th; $('rpNew').hidden = !th;
     $('rpChatSub').textContent = th ? `${th.name || 'You'} · ${th.via || 'SMS'} · demo` : 'Your conversation appears here';
     if (th) {
-      $('rpMsgs').innerHTML = th.msgs.map(m => `<div class="kd-bub ${m.dir === 'in' ? 'out' : 'in'}"><small>${m.dir === 'in' ? 'You' : '🛟 Control room'}</small>${esc(clean(m.text))}<span class="kd-at">${esc(m.at || '')}${m.dir === 'in' ? ' ✓✓' : ''}</span></div>`).join('');
+      $('rpMsgs').innerHTML = th.msgs.map(m => `<div class="kd-bub ${m.dir === 'in' ? 'out' : 'in'}"><small>${m.dir === 'in' ? 'You' : '🛟 Control room'}</small>${esc(clean(m.text))}<span class="kd-at">${esc(m.at || '')}${m.dir === 'in' ? ' ✓✓' : ''}</span></div>`).join('') + (typing ? '<div class="kd-bub in rp-typing"><small>🛟 Control room</small>typing…</div>' : '');
       $('rpMsgs').scrollTop = $('rpMsgs').scrollHeight;
     }
   }

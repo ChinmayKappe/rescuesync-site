@@ -573,7 +573,10 @@
       const th = S.threads.find(x => x.incident === i.id);
       if (!p.asked) {
         p.asked = { t: S.t, how: th ? 'text sent' : 'call back' };
-        if (th) out(th, C.reply.confirm ? C.reply.confirm(th, th.id) : C.reply.resolved(th, th.id));
+        if (th) {
+          const again = EN(th) && th.msgs.some(m => m.dir === 'out' && /Are you and everyone with you safe now/.test(m.text));
+          out(th, again ? 'The crew says the job is done again. Is everyone safe now? Reply YES, or tell me what you still need.' : C.reply.confirm ? C.reply.confirm(th, th.id) : C.reply.resolved(th, th.id));
+        }
       } else if (!p.reporter && !th && since >= 2) {
         const src = String(i.src || '');
         p.reporter = { t: S.t, how: /alarm|sensor|gauge|feed|alert|usgs|gdacs|imd/i.test(src) ? `the ${src.toLowerCase()} has gone quiet` : /team|police|crew/i.test(src) ? `the ${src.toLowerCase()} that reported it confirmed` : 'the control room called the caller back' };
@@ -699,18 +702,26 @@
   // ---------- text messages from the public ----------
   const normPhone = v => { const d = String(v ?? '').replace(/[^\d+]/g, '').slice(0, 16); return d.length >= 6 ? d : fail('Phone number is missing or too short'); };
   // during a drill every text we send is marked as practice, like the texts that come in
-  function out(th, text, by) { if (S.drill && S.drill.ended == null && !/^\s*drill\b/i.test(text)) text = 'DRILL. ' + text; th.msgs.push({ t: S.t, dir: 'out', text, ...(by ? { by } : {}) }); th.last = S.t; hooks.onSms?.({ to: th.from, text }, S); }
+  // quiet: the reply is handed back instead of sent, so the page can have it written by a language model first
+  let capture = null;
+  function out(th, text, by) { if (capture && !by) { capture.push(text); return; } if (S.drill && S.drill.ended == null && !/^\s*drill\b/i.test(text)) text = 'DRILL. ' + text; th.msgs.push({ t: S.t, dir: 'out', text, ...(by ? { by } : {}) }); th.last = S.t; hooks.onSms?.({ to: th.from, text }, S); }
   // send a follow-up to everyone who texted about an incident, once per kind of update
   function notify(i, make, tag) {
     for (const th of S.threads) if (th.incident === i.id && !th.told.includes(tag)) { th.told.push(tag); out(th, make(th)); }
   }
   // each text remembers what it became (an incident, an update, a question back), for the drill report
   function sms(input) {
-    const r = smsIn(input), th = S.threads.find(x => x.id === r.thread);
+    capture = input.quiet ? [] : null;
+    let r;
+    try { r = smsIn(input); } finally { if (capture) { r && (r.reply = capture.join('\n\n')); capture = null; } }
+    const th = S.threads.find(x => x.id === r.thread);
     const m = th && [...th.msgs].reverse().find(x => x.dir === 'in');
     if (m) { m.inc = r.incident || null; m.act = r.action; m.lang = th.lang || 'en'; }
     return r;
   }
+  // the call handler (callhandler.js) answers questions in English and Hinglish like a trained call taker
+  const CH = C.CH || null, EN = th => CH && (!th.lang || th.lang === 'en');
+  const help = i => ({ inc: i, type: i.type, closed: i.closed != null, teams: S.teams.filter(t => t.target === i.id).map(t => ({ name: t.name, kind: t.kind, status: t.status, eta: t.status === 'enroute' ? eta(t, i) : 0, via: t.status === 'enroute' && t.path ? mainRoad(t.path) || null : null })) });
   function smsIn(input) {
     const from = normPhone(input.from), text = str(input.text ?? input.body, 480) || fail('Message is empty');
     let th = S.threads.find(x => x.from === from);
@@ -728,19 +739,19 @@
       const p = proofOf(cur);
       if (C.isSafe ? C.isSafe(text) : C.isThanks(text)) {
         p.reporter = { t: S.t, how: 'replied to our text' };
-        out(th, C.reply.thanks(th, seed));
+        out(th, EN(th) ? CH.closing(th, cur.type, seed) : C.reply.thanks(th, seed));
         if (checks(cur).every(c => c.ok)) { cur.closed = S.t; log(`${cur.id} closed and verified: the reporter confirmed by text.`, true); }
         return { thread: th.id, incident: cur.id, action: 'confirmed' };
       }
       if (C.stillNeed && C.stillNeed(text)) {
         cur.status = 'open'; p.done = null; p.asked = null; cur.trend = 1; cur.people = Math.max(cur.people, 1); cur.hazard = Math.max(cur.hazard, 30);
         log(`${cur.id} reopened: the reporter says they still need help.`, true);
-        out(th, C.reply.reopened ? C.reply.reopened(th, seed) : C.reply.updated(th, seed));
+        out(th, EN(th) ? CH.reopen(th, text, cur.type) : C.reply.reopened ? C.reply.reopened(th, seed) : C.reply.updated(th, seed));
         if (S.auto) dispatchAll();
         return { thread: th.id, incident: cur.id, action: 'reopened' };
       }
     }
-    if (C.isThanks(text)) { out(th, C.reply.thanks(th, seed)); return { thread: th.id, incident: th.incident, action: 'thanks' }; }
+    if (C.isThanks(text) && !(EN(th) && cur && cur.closed == null && (CH.T.eta.test(text) || CH.T.still.test(text) || CH.T.safe.test(text) || CH.topics(text).length))) { out(th, EN(th) && cur ? CH.thanks(th, help(cur), seed) : C.reply.thanks(th, seed)); return { thread: th.id, incident: th.incident, action: 'thanks' }; }
 
     const pack = cityOf(), p = C.parse(S.drill ? text.replace(DRILL_RE, '') : text, sc, pack && KIT ? KIT.streets(pack) : ST);
     if (input.loc && Number.isFinite(+input.loc.x) && Number.isFinite(+input.loc.y)) p.place = describe({ x: clamp(+input.loc.x, 0, 1000), y: clamp(+input.loc.y, 0, 600) });
@@ -754,7 +765,7 @@
       if (p.calm && cur.trend) { cur.trend = 0; ch.push('no longer worsening'); }
       cur.sms = (cur.sms || 0) + 1;
       log(`Text from ${th.name || C.mask(th.from)} about ${cur.id}${ch.length ? ': ' + ch.join(', ') : ''}.`, ch.length > 0);
-      out(th, C.reply.updated(th, seed));
+      out(th, EN(th) ? CH.followUp(th, text, { ...help(cur), changes: ch }) : C.reply.updated(th, seed));
       return { thread: th.id, incident: cur.id, action: 'update' };
     }
 
@@ -763,7 +774,10 @@
     if (th.pending) { q.people = Math.max(th.pending.people || 0, p.estimated ? 0 : p.people) || q.people; q.estimated = !(th.pending.people && !th.pending.estimated) && p.estimated; }
     if (!q.type || !q.place) {
       th.pending = q;
-      out(th, !q.place ? C.reply.askWhere(th, seed) : C.reply.askWhat(th, seed));
+      let ask = !q.place ? (EN(th) && CH.where(th)) || C.reply.askWhere(th, seed) : C.reply.askWhat(th, seed);
+      const aid = EN(th) ? CH.firstAid(th, text) : '';
+      if (aid) ask += '\n\n' + aid + '\n\nHelp will be sent as soon as I know ' + (!q.place ? 'where you are.' : 'what is happening.');
+      out(th, ask);
       log(`Text from ${th.name || C.mask(th.from)}: asked for ${!q.place ? 'a location' : 'details'}.`);
       return { thread: th.id, incident: null, action: !q.place ? 'ask-location' : 'ask-details' };
     }
@@ -778,7 +792,11 @@
     let coming = '';
     if (on) { th.told.push('a', 'd'); coming = `A crew from ${on.name} is already there.`; }
     else if (way) { th.told.push('d'); coming = C.reply.onTheWay(way.name, eta(way, i), seed, th.lang); }
-    out(th, C.reply.logged(th, q, i, r.merged, seed, coming));
+    const aid = EN(th) ? CH.firstAid(th, th.msgs.filter(m => m.dir === 'in').slice(-3).map(m => m.text).join(' ')) : '';
+    let msg = C.reply.logged(th, q, i, r.merged, seed, coming, !!aid);
+    if (aid) msg += '\n\n' + aid;
+    if (EN(th) && !aid) { const fq = CH.firstQuestion(th, q.type); if (fq && !/\?\s*$/.test(msg)) msg += ' ' + fq; }
+    out(th, msg);
     return { thread: th.id, incident: r.id, merged: r.merged, action: 'report' };
   }
   function smsReply(threadId, text) {

@@ -35,7 +35,6 @@
     <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Light or dark">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
     </button>
-    <button class="tour-btn" id="tourBtn" type="button" data-for="control">Tour</button>
     <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Menu">
       <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
@@ -50,7 +49,7 @@
   </div>
   <div id="drawerLinks"></div>
   <div class="dr-foot">
-    <button type="button" id="drawerTour" class="primary">Take the guided tour</button>
+    <button type="button" id="drawerTour" class="primary" data-for="control">Take the guided tour</button>
     <a class="btn" id="drawerTeam" href="team.html">Open responder screen</a>
     <a class="btn" id="drawerHosp" href="hospital.html">Open hospital desk</a>
     <p class="muted" id="drawerTeamNote">The responder screen and hospital desk need the server running (npm start).</p>
@@ -112,6 +111,58 @@
 <main>
 <!-- ================= HOME ================= -->
 <section data-view="home" id="view-home">
+<div data-for="public">
+  <div class="band pub-hero">
+    <div class="wrap">
+      <h1>See an emergency? Tell us in seconds.</h1>
+      <p class="lede">Write what is happening and where, like a normal text message. We find the nearest free team, tell you who is coming and when, and tell you what to do until they arrive.</p>
+      <div class="ctas">
+        <a class="btn primary pub-big" href="#report" data-for="public">🆘 Report an emergency</a>
+        <a class="btn ghost" href="#drill" data-for="public">Practise in the mock drill</a>
+      </div>
+      <div class="pub-numbers" role="note">
+        <p><b>In a real emergency in India, call first:</b> this website is a student project demo and does not reach the real services.</p>
+        <ul>
+          <li><a href="tel:112"><b>112</b><span>All emergencies</span></a></li>
+          <li><a href="tel:108"><b>108</b><span>Ambulance</span></a></li>
+          <li><a href="tel:101"><b>101</b><span>Fire</span></a></li>
+          <li><a href="tel:100"><b>100</b><span>Police</span></a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="band tint">
+    <div class="wrap">
+      <h2 class="sec">What happens after you report</h2>
+      <ol class="pub-steps">
+        <li><span class="pub-n">1</span><b>You tell us</b><p>What happened, where, and if anyone is hurt. Tap the map to share the exact spot.</p></li>
+        <li><span class="pub-n">2</span><b>We send the nearest team</b><p>You see which team is coming and how many minutes away it is, and we stay with you in the chat.</p></li>
+        <li><span class="pub-n">3</span><b>We check you are safe</b><p>Your case closes only when you tell us everyone is safe. If not, we send help back.</p></li>
+      </ol>
+    </div>
+  </div>
+  <div class="band">
+    <div class="wrap">
+      <h2 class="sec">While you wait for help</h2>
+      <p class="sec-lede">What to do in the first minutes. The control room will tell you more in the chat.</p>
+      <div class="pub-tips">
+        <article><h3><span aria-hidden="true">🔥</span> Fire</h3><ul><li>Get out. Don't stop to take things.</li><li>Stay low under smoke. Cover your nose with a wet cloth.</li><li>Never use the lift. If you are trapped, close the door, block the gaps with wet cloth and wave from a window.</li></ul></article>
+        <article><h3><span aria-hidden="true">🌊</span> Flood</h3><ul><li>Go to a higher floor or the roof.</li><li>Switch off the main power if you can reach it safely.</li><li>Never walk or drive through moving water, even if it looks shallow.</li></ul></article>
+        <article><h3><span aria-hidden="true">🏚️</span> Earthquake</h3><ul><li>Drop, cover under a strong table, and hold on.</li><li>Stay away from windows and heavy furniture.</li><li>When the shaking stops, leave by the stairs and expect aftershocks.</li></ul></article>
+        <article><h3><span aria-hidden="true">❤️</span> Someone collapsed</h3><ul><li>Check if they respond and are breathing normally.</li><li>If not, push hard and fast in the centre of the chest, about 2 pushes a second.</li><li>Don't stop until help arrives or they start breathing.</li></ul></article>
+        <article><h3><span aria-hidden="true">🚗</span> Accident or bleeding</h3><ul><li>Press firmly on the wound with a clean cloth and keep pressing.</li><li>Don't move anyone who may have a neck or back injury.</li><li>Switch on hazard lights and keep people off the road.</li></ul></article>
+        <article><h3><span aria-hidden="true">💨</span> Gas leak</h3><ul><li>Don't switch anything electric on or off, and no flames.</li><li>Open doors and windows and turn off the cylinder.</li><li>Leave, and call from outside.</li></ul></article>
+      </div>
+    </div>
+  </div>
+  <div class="band tint">
+    <div class="wrap pub-drill">
+      <div><h2 class="sec">Practise before it's real</h2><p class="sec-lede">The mock drill shows the whole rescue step by step on a real map of Pune or Mumbai, like a fire drill at school.</p></div>
+      <a class="btn primary" href="#drill" data-for="public">Start the mock drill</a>
+    </div>
+  </div>
+</div>
+<div data-for="control">
   <div class="hero-band">
     <div class="wrap hero">
       <div class="hero-text">
@@ -235,39 +286,10 @@
     </div>
   </div>
 
-  <div class="band">
-    <div class="wrap">
-      <h2 class="sec">One emergency, a hundred messages</h2>
-      <p class="sec-lede">Big emergencies fail on coordination, not effort. Information arrives scattered and late, the situation keeps changing, and there are never enough teams. RescueSync is built for the hour when all of that happens at once.</p>
-      <div class="cards4" id="problemCards"></div>
-    </div>
-  </div>
-
   <div class="band tint">
     <div class="wrap">
       <h2 class="sec">How RescueSync decides, in four steps</h2>
       <ol class="steps" id="steps"></ol>
-    </div>
-  </div>
-
-  <div class="band">
-    <div class="wrap">
-      <h2 class="sec">Built for how emergencies really unfold</h2>
-      <p class="sec-lede">Help travels on real roads, people send texts in their own words, and teams don't stay where they were last seen.</p>
-      <div class="feats">
-        <a class="feat" href="#messages">
-          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#1d1b2a"/><rect x="92" y="10" width="116" height="170" rx="16" fill="#f4f1ec"/><rect x="102" y="30" width="84" height="34" rx="10" fill="#e3ddd2"/><text x="110" y="45" font-size="9" fill="#3b352f">pls help stuck on</text><text x="110" y="57" font-size="9" fill="#3b352f">balcony 6th floor</text><rect x="118" y="72" width="80" height="44" rx="10" fill="#c8371e"/><text x="125" y="87" font-size="9" fill="#fff">We're on it.</text><text x="125" y="99" font-size="9" fill="#fff">Shut the door,</text><text x="125" y="111" font-size="9" fill="#fff">wave a cloth.</text><rect x="102" y="124" width="70" height="22" rx="10" fill="#e3ddd2"/><text x="110" y="139" font-size="9" fill="#3b352f">3 of us + mom</text><g fill="#f3c86b"><rect x="224" y="40" width="58" height="16" rx="8"/><rect x="224" y="62" width="44" height="16" rx="8"/><rect x="224" y="84" width="54" height="16" rx="8"/></g><g font-size="8.5" font-weight="700" fill="#1d1b2a"><text x="232" y="51">Trapped</text><text x="232" y="73">3 people</text><text x="232" y="95">Hotel, 6th</text></g></svg>
-          <b>Texts, read automatically</b><span>Type of emergency, head count and place are picked out of everyday messages, even Hinglish. Missing details are asked for, and senders get updates until help arrives.</span>
-        </a>
-        <a class="feat" href="#command">
-          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#efebe3"/><g stroke="#fff" stroke-width="16"><path d="M0 50H300M0 125H300M75 0V170M190 0V170"/></g><path d="M0 50H300M75 0V170" stroke="#fbd98a" stroke-width="12"/><rect x="183" y="80" width="14" height="30" fill="#d0312d"/><rect x="183" y="80" width="14" height="6" fill="#fff"/><rect x="183" y="98" width="14" height="6" fill="#fff"/><path d="M30 50H75V125H250" fill="none" stroke="#2f7de1" stroke-width="5" stroke-dasharray="9 6" stroke-linecap="round"/><circle cx="250" cy="125" r="9" fill="#c8371e" stroke="#fff" stroke-width="3"/><rect x="18" y="40" width="26" height="20" rx="5" fill="#c8371e" stroke="#fff" stroke-width="2"/><text x="31" y="54" font-size="11" font-weight="800" text-anchor="middle" fill="#fff">F</text><text x="210" y="98" font-size="10" font-weight="700" fill="#5a4a3a">Debris</text></svg>
-          <b>Routes on real roads</b><span>Travel times follow the street grid, main roads are faster, and closures such as debris or a flooded bridge send teams the long way round. Boats can cross what trucks can't.</span>
-        </a>
-        <a class="feat" href="#teams">
-          <svg viewBox="0 0 300 170" aria-hidden="true"><rect width="300" height="170" rx="14" fill="#1d1c1f"/><g stroke="#3e3c45" stroke-width="14"><path d="M0 60H300M0 130H300M110 0V170M230 0V170"/></g><polyline points="30,130 70,130 110,130 110,95 110,60 150,60 190,60" fill="none" stroke="#2fae6b" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><circle cx="214" cy="60" r="20" fill="none" stroke="#2fae6b" stroke-width="2.5" opacity=".7"/><path d="M228 60l-10-7v14z" fill="#d9731a"/><rect x="199" y="49" width="30" height="22" rx="6" fill="#d9731a" stroke="#fff" stroke-width="2"/><text x="214" y="65" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">R</text><rect x="20" y="14" width="120" height="30" rx="8" fill="#26252a" stroke="#3e3c45"/><text x="30" y="33" font-size="11" fill="#cfc8bd">32 km/h · Station Rd</text></svg>
-          <b>GPS tracking of teams</b><span>Every team reports its position, speed and heading. Trails show where they've been. A responder's phone can share its real location from the responder screen.</span>
-        </a>
-      </div>
     </div>
   </div>
 
@@ -320,6 +342,7 @@
       <p class="btnrow"><a class="btn primary big" href="#race">Watch RescueSync race</a> <a class="btn light" href="#results">See all the results</a></p>
     </div>
   </div>
+</div>
 </section>
 
 <!-- ================= COMMAND CENTRE ================= -->
@@ -752,41 +775,20 @@
         <p>During a disaster, many emergencies happen at once. Reports arrive from phone calls, field teams, alarms and social media, often describing the same event differently. The situation changes every few minutes, and rescue teams, ambulances and boats are limited. Without a clear view, coordinators can send help to the wrong place or too late.</p>
         <h2>Our solution</h2>
         <p>One platform that connects emergency reports, affected locations, rescue teams and available resources. It merges duplicate reports, scores each incident with an explainable formula, picks the most valuable trip for each free team (urgency against drive time), looks 10 minutes ahead at incidents that are getting worse, flags gaps where no team is free, and keeps the coordinator and every responder's phone in sync.</p>
-        <h2>Future scope</h2>
-        <h3 class="h3s">Done in the second half of the semester</h3>
+        <h2>What it can do</h2>
         <ul class="ticks">
-          <li>Road travel times on the street grid, with closures and faster main roads</li>
-          <li>Reports by SMS, read automatically in English and Hinglish, with replies and updates</li>
-          <li>GPS tracking of teams, including a responder's real phone location</li>
-          <li>Travel-aware matching and a 10-minute look-ahead for spreading incidents</li>
-          <li>Tested against five other methods on 200 simulated disasters, with statistics</li>
-          <li>Text reader checked on 120 hand-labelled messages</li>
-          <li>Race page: people can play against RescueSync, and their games are recorded</li>
+          <li>Reports by text, WhatsApp, voice call, alarms and official alerts, read automatically in English and six Indian languages</li>
+          <li>Every emergency ranked by an urgency score that explains itself, updated every minute</li>
+          <li>The best free team picked by real road travel time on the maps of 9 cities, with traffic and closed roads</li>
+          <li>Separate pages for the public, the control room, ambulance services and fire and rescue services</li>
+          <li>An emergency closes only when four checks agree, the last one being the person who reported it saying they are safe</li>
+          <li>Tested on 200 simulated disasters: 43% faster to the most critical emergencies than first come, first served</li>
         </ul>
-        <h3 class="h3s">Done: connected to the real world</h3>
-        <ul class="ticks">
-          <li>Real city maps from OpenStreetMap / Overture Maps: Pune, Mumbai, Delhi, Kathmandu and Istanbul</li>
-          <li>Live earthquakes (USGS), disaster alerts (UN GDACS) and rain warnings on a World page</li>
-          <li>Every report keeps how we heard of it; an incident closes only when four checks agree</li>
-          <li>Hindi, Marathi and Gujarati: messages read and answered in the sender's language, and the site itself in three languages</li>
-          <li>The dispatch test repeated on the real roads of all five cities: 45% faster to critical emergencies than first come, first served</li>
-          <li>SMS, WhatsApp and voice-call lines through a phone gateway, with signed requests</li>
-          <li>Hospital desk for free beds and patient handovers</li>
-          <li>Accounts with four roles: coordinator, crew, hospital and viewer</li>
-          <li>International standards: CAP 1.2 alerts in and out, GeoJSON map data; runs in one Docker container</li>
-        </ul>
-        <h3 class="h3s">Done: ready for people to try</h3>
-        <ul class="ticks">
-          <li>Three more cities (Chennai, Kolkata, Hyderabad) and three more languages: Tamil, Bengali and Telugu</li>
-          <li>Traffic on the routes: rush hours, jams reported by the control room, and a live traffic feed when a provider key is set</li>
-          <li>A mock drill kit: a script of test texts in the city's language, a real-time clock, a DRILL badge and an after-drill report</li>
-          <li>A user study kit on the Race page: consent, balanced games with and without RescueSync's suggestions, and the System Usability Scale</li>
-        </ul>
-        <h3 class="h3s">Next</h3>
+        <h2>Next</h2>
         <ul class="ticks soon">
           <li>Run the mock drill with the college safety team and report what happens</li>
           <li>Run the user study with 8 to 12 coordinators</li>
-          <li>Run the server on a cloud host with a real SMS number and a live traffic key</li>
+          <li>Connect a real SMS number and a live traffic feed on a cloud server</li>
         </ul>
       </div>
       <aside class="ab-side">
@@ -911,28 +913,28 @@
 </section>
 <section data-view="report" id="view-report" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Report an emergency</h1><p class="sec-lede">Tell the control room what is happening and where, like a normal text message. English, Hindi, Marathi or another Indian language is fine. RescueSync reads it, puts it on the map, sends help, and replies to you here.</p></div></div>
+    <div class="ph"><div><h1>Report an emergency</h1><p class="sec-lede">Write what is happening and where, in any Indian language. The control room replies here, tells you who is coming and what to do until they arrive.</p></div></div>
     <p class="rp-112">☎️ <b>In a real emergency in India, call 112 first.</b> This website is a project demo: your report goes to the demo control room, not to the real emergency services.</p>
     <div class="rp-grid">
       <form class="rp-form" id="rpForm">
-        <div class="rp-row"><label for="rpName">Your name</label><input id="rpName" maxlength="40" autocomplete="given-name" placeholder="e.g. Priya"></div>
-        <p class="rp-lbl">What is happening?</p>
+        <p class="rp-lbl">1. What is happening?</p>
         <div class="rp-quick" id="rpQuick"></div>
         <label class="sr" for="rpText">Your message</label>
         <textarea id="rpText" rows="4" maxlength="480" required placeholder="e.g. Fire in a building near Tilak Road, 3 people trapped on the 2nd floor"></textarea>
         <p class="muted rp-tip">Say what happened, the nearest road or landmark, how many people need help and if anyone is hurt.</p>
-        <p class="rp-lbl">Where are you? <span class="muted">Tap the map to mark the spot (this is like sharing your location).</span></p>
+        <p class="rp-lbl">2. Where? <span class="muted">Tap the map to mark the spot, like sharing your location.</span></p>
         <div class="rp-mapbox" id="rpMapBox"><svg id="rpMap" viewBox="0 0 1000 600" role="img" aria-label="Map: tap to mark where the emergency is"></svg></div>
         <p class="muted" id="rpWhere">No spot marked: RescueSync will find the place from your words, or ask you.</p>
+        <div class="rp-row"><label for="rpName">3. Your name <span class="muted">(optional)</span></label><input id="rpName" maxlength="40" autocomplete="given-name" placeholder="e.g. Priya"></div>
         <button class="btn primary big" type="submit" id="rpSend">📤 Send to the control room</button>
       </form>
       <aside class="rp-side">
         <div class="rp-status" id="rpStatus"></div>
         <div class="kd-chat" id="rpChatBox"><div class="kd-chat-h"><span class="kd-ava" aria-hidden="true" style="background:#2f6fe0">🛟</span><span><b>RescueSync control room</b><small id="rpChatSub">Your conversation appears here</small></span></div>
-          <div class="kd-msgs" id="rpMsgs" aria-live="polite"><p class="muted rp-empty">Send your report and the control room will answer here within seconds.</p></div>
+          <div class="kd-msgs" id="rpMsgs" aria-live="polite"><p class="muted rp-empty">Send your report and the control room answers here within seconds. You can ask what to do at any time.</p></div>
           <div class="rp-reply" id="rpReply" hidden>
             <div class="rp-yn"><button type="button" class="btn" data-rp="safe">✅ We are safe now</button><button type="button" class="btn" data-rp="help">🙋 We still need help</button></div>
-            <form id="rpMore" class="rp-more"><label class="sr" for="rpMoreText">Send another message</label><input id="rpMoreText" maxlength="300" placeholder="Add details: floor, how many people, landmarks…"><button class="btn primary" type="submit">Send</button></form>
+            <form id="rpMore" class="rp-more"><label class="sr" for="rpMoreText">Send another message</label><input id="rpMoreText" maxlength="300" placeholder="Ask anything, or add details: floor, people, injuries…"><button class="btn primary" type="submit">Send</button></form>
           </div>
         </div>
         <button type="button" class="btn ghost" id="rpNew" hidden>Report something else</button>
@@ -991,6 +993,7 @@
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="data.js"></script>
 <script src="lang.js"></script>
+<script src="callhandler.js"></script>
 <script src="comms.js"></script>
 <script src="citykit.js"></script>
 <script src="traffic.js"></script>

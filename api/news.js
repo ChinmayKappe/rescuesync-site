@@ -1,6 +1,6 @@
 // Emergency news for Pune, Pimpri-Chinchwad (PCMC) and Mumbai: recent reports of fires, collapses, floods,
 // accidents and rescues, taken from Google News and kept only when an established news outlet published them.
-// Runs as a Vercel function at /api/news (and inside the Node server at the same path). No key needed.
+// Past 14 days. Runs as a Vercel function at /api/news (and inside the Node server at the same path). No key needed.
 // Nothing here is made up: every item is a real headline with a link to the outlet's article.
 
 const CITIES = {
@@ -15,7 +15,7 @@ const OUTLETS = /^(the )?(times of india|hindustan times|indian express|the hind
 
 // a real incident, not a plan, a drill, sport or politics
 const INCIDENT = /\b(fire|blaze|gutted|charred|collaps\w*|caved?[- ]in|flood\w*|waterlog\w*|inundat\w*|deluge|accident|crash\w*|collid\w*|run over|mowed|overturn\w*|gas leak|cylinder (blast|explosion)|explosion|blast|drown\w*|landslide|landslip|tree (fall|falls|fell|collapse)|uprooted|electrocut\w*|stampede|rescued?|rescue operation|ndrf|fire brigade|fire tenders?|short circuit|trapped|wall collapse|slab collapse)\b/i;
-const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|fires? back|opens? fire|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
+const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|playing with fire|play with fire|line of fire|fire up|firing|fire(d)? (at|on) (the )?(govt|government|bmc|pmc|pcmc|centre|state)|fires? back|opens? fire|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
 
 const PCMC = /\b(pimpri|chinchwad|pcmc|hinjewadi|hinjawadi|bhosari|chakan|wakad|moshi|akurdi|nigdi|ravet|tathawade|punawale|dighi|talawade|chikhli|thergaon|sangvi|dapodi|kasarwadi)\b/i;
 const PUNE = /\b(pune|pmc|kothrud|hadapsar|katraj|swargate|shivajinagar|deccan|yerawada|yerwada|kondhwa|wagholi|kharadi|viman nagar|baner|aundh|warje|sinhagad|bibwewadi|camp|kalyani nagar|koregaon park|hingne|dhayari|undri|mundhwa|lohegaon|pashan|sus)\b/i;
@@ -61,7 +61,7 @@ function cityOf(title, asked) {
 const CITYWORD = /^(pune|mumbai|pmc|bmc|pcmc)$/;
 const places = t => [PCMC, PUNE, MUMBAI].flatMap(re => [...t.matchAll(new RegExp(re.source, 'gi'))].map(m => m[0].toLowerCase())).filter(w => !CITYWORD.test(w));
 
-function pick(raw, days = 7) {
+function pick(raw, days = 14) {
   const since = Date.now() - days * 864e5, kept = [];
   for (const it of raw.sort((a, b) => b.time - a.time)) {
     if (!it.title || !it.link || it.time < since || it.time > Date.now() + 36e5) continue;
@@ -80,7 +80,7 @@ function pick(raw, days = 7) {
 async function getNews(fetchImpl = fetch) {
   const raw = [], errors = [];
   await Promise.all(Object.entries(CITIES).map(async ([key, c]) => {
-    const q = encodeURIComponent(`(${c.q}) ${WHAT} when:7d`);
+    const q = encodeURIComponent(`(${c.q}) ${WHAT} when:14d`);
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
       const r = await fetchImpl(`https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`, { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RescueSyncNews/1.0)' } });

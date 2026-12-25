@@ -59,11 +59,11 @@
       : news?.live ? `<span class="fs live"><i></i>Updated ${ago(newsAt)}</span> <button type="button" class="linkish" id="newsRefresh">Refresh</button>`
       : news ? `<span class="fs ex">The news can't be loaded here</span>` : '';
     const count = k => items.filter(n => n.city === k).length;
-    $('newsSum').innerHTML = news?.live ? `<div><b>${count('pune')}</b><span>Pune</span></div><div><b>${count('pcmc')}</b><span>Pimpri-Chinchwad</span></div><div><b>${count('mumbai')}</b><span>Mumbai</span></div><div><b>${items.length}</b><span>reports in 7 days</span></div>` : '';
+    $('newsSum').innerHTML = news?.live ? `<div><b>${count('pune')}</b><span>Pune</span></div><div><b>${count('pcmc')}</b><span>Pimpri-Chinchwad</span></div><div><b>${count('mumbai')}</b><span>Mumbai</span></div><div><b>${items.length}</b><span>reports in 14 days</span></div>` : '';
     $('newsList').innerHTML = !news ? '<li class="muted">Loading…</li>'
       : !news.live ? `<li class="nempty">The news loads on the live website, <a href="https://rescuesync-site.vercel.app/#world" target="_blank" rel="noopener">rescuesync-site.vercel.app</a>, or on the RescueSync server. Nothing is shown here rather than made-up examples.</li>`
       : list.length ? list.map(newsRow).join('')
-      : `<li class="nempty">No confirmed emergency reports for ${city === 'all' ? 'these cities' : esc({ pune: 'Pune', pcmc: 'Pimpri-Chinchwad', mumbai: 'Mumbai' }[city])} in the past 7 days.</li>`;
+      : `<li class="nempty">No confirmed emergency reports for ${city === 'all' ? 'these cities' : esc({ pune: 'Pune', pcmc: 'Pimpri-Chinchwad', mumbai: 'Mumbai' }[city])} in the past 14 days.</li>`;
     $('worldCities').innerHTML = cityCards();
   }
 

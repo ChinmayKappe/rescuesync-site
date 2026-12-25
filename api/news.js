@@ -15,13 +15,16 @@ const OUTLETS = /^(the )?(times of india|hindustan times|indian express|the hind
 
 // a real incident, not a plan, a drill, sport or politics
 const INCIDENT = /\b(fire|blaze|gutted|charred|collaps\w*|caved?[- ]in|flood\w*|waterlog\w*|inundat\w*|deluge|accident|crash\w*|collid\w*|run over|mowed|overturn\w*|gas leak|cylinder (blast|explosion)|explosion|blast|drown\w*|landslide|landslip|tree (fall|falls|fell|collapse)|uprooted|electrocut\w*|stampede|rescued?|rescue operation|ndrf|fire brigade|fire tenders?|short circuit|trapped|wall collapse|slab collapse)\b/i;
-const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|fires? back|opens? fire|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago)\b/i;
+const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|fires? back|opens? fire|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
 
 const PCMC = /\b(pimpri|chinchwad|pcmc|hinjewadi|hinjawadi|bhosari|chakan|wakad|moshi|akurdi|nigdi|ravet|tathawade|punawale|dighi|talawade|chikhli|thergaon|sangvi|dapodi|kasarwadi)\b/i;
 const PUNE = /\b(pune|pmc|kothrud|hadapsar|katraj|swargate|shivajinagar|deccan|yerawada|yerwada|kondhwa|wagholi|kharadi|viman nagar|baner|aundh|warje|sinhagad|bibwewadi|camp|kalyani nagar|koregaon park|hingne|dhayari|undri|mundhwa|lohegaon|pashan|sus)\b/i;
 const MUMBAI = /\b(mumbai|bmc|andheri|bandra|borivali|dadar|kurla|ghatkopar|malad|goregaon|kandivali|dahisar|mulund|bhandup|vikhroli|chembur|powai|worli|colaba|byculla|sion|matunga|santacruz|vile parle|jogeshwari|juhu|versova|lower parel|parel|mahim|grant road|girgaon|kalbadevi|dharavi|govandi|mankhurd|wadala|marine drive|cst|churchgate)\b/i;
 
+const OUTSIDE = /\b(navi mumbai|thane|dombivali|dombivli|kalyan|panvel|vasai|virar|bhiwandi|ulhasnagar|ambernath|badlapur|mira road|bhayandar|palghar|raigad|lonavala|khandala)\b/i;
+
 const KIND = [
+  ['tree', /\b(tree (fall|falls|fell|collapse)|uprooted)\b/i],
   ['fire', /\b(fire|blaze|gutted|charred|short circuit|fire tenders?|fire brigade)\b/i],
   ['collapse', /\b(collaps\w*|caved?[- ]in|slab|wall)\b/i],
   ['flood', /\b(flood\w*|waterlog\w*|inundat\w*|deluge|landslide|landslip|rain)\b/i],
@@ -49,7 +52,8 @@ const same = (a, b) => { const A = words(a), B = words(b); let n = 0; for (const
 
 function cityOf(title, asked) {
   if (PCMC.test(title)) return 'pcmc';
-  if (MUMBAI.test(title) && !/\bnavi mumbai|thane\b/i.test(title)) return 'mumbai';
+  if (OUTSIDE.test(title)) return null;   // Thane district and the rest of the region are not Mumbai
+  if (MUMBAI.test(title)) return 'mumbai';
   if (PUNE.test(title)) return 'pune';
   return null;   // the headline doesn't say where: leave it out rather than guess
 }

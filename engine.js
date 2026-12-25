@@ -581,7 +581,7 @@
         const src = String(i.src || '');
         p.reporter = { t: S.t, how: /alarm|sensor|gauge|feed|alert|usgs|gdacs|imd/i.test(src) ? `the ${src.toLowerCase()} has gone quiet` : /team|police|crew/i.test(src) ? `the ${src.toLowerCase()} that reported it confirmed` : 'the control room called the caller back' };
       }
-      else if (!p.reporter && th && since >= 3 && !hooks.realPublic && !S.drill) { th.msgs.push({ t: S.t, dir: 'in', text: C.reply.safeReply ? C.reply.safeReply(th.id, th.lang) : 'Yes we are safe now, thank you' }); th.last = S.t; p.reporter = { t: S.t, how: 'replied YES to our text' }; }
+      else if (!p.reporter && th && since >= 3 && !hooks.realPublic && !S.drill && !th.real) { th.msgs.push({ t: S.t, dir: 'in', text: C.reply.safeReply ? C.reply.safeReply(th.id, th.lang) : 'Yes we are safe now, thank you' }); th.last = S.t; p.reporter = { t: S.t, how: 'replied YES to our text' }; }
       if (checks(i).every(c => c.ok)) { i.closed = S.t; log(`${i.id} closed and verified: team on site, job done, ${p.patients ? 'patients handed over, ' : ''}reporter confirmed safe.`, true); }
     }
   }
@@ -728,6 +728,7 @@
     if (!th) { th = { id: 'M' + S.nextThread++, from, name: str(input.name, 40) || '', msgs: [], incident: null, pending: null, told: [], last: S.t }; S.threads.unshift(th); }
     else { S.threads.splice(S.threads.indexOf(th), 1); S.threads.unshift(th); }
     // the channel it came by: SMS, WhatsApp or a voice call (speech turned into text by the phone gateway)
+    if (input.real) th.real = true;   // a person typing on the Report page: never answer "are you safe?" for them
     th.via = /^whatsapp/i.test(String(input.from)) ? 'WhatsApp' : str(input.via, 20) || th.via || 'SMS';
     th.msgs.push({ t: S.t, dir: 'in', text }); th.last = S.t; S.rev++;
     if (C.lang) th.lang = C.lang(text);   // reply in the language of the latest message: English, Hindi or Marathi

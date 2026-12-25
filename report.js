@@ -88,15 +88,18 @@
     store('rescuesync-name', $('rpName').value.trim());
     try {
       const ai = await aiReady();
-      const r = await act('sms', { from: phone, name, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}), ...(ai ? { quiet: true } : {}) });
+      const r = await act('sms', { from: phone, name, real: true, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}), ...(ai ? { quiet: true } : {}) });
       const v = A.V, th = r && r.thread ? r.thread : (v.threads.find(t => t.name === name && t.msgs.some(m => m.text === text.trim())) || {}).id;
       if (th) thread = th;
       if (ai && th && r && r.reply != null) {
         typing = true; key = ''; update(A.V);
+        const wasRunning = A.V.running;
+        if (wasRunning) await act('control', { running: false });   // the demo clock waits while the reply is written
         const better = r.reply ? await aiWrite(th, r.reply) : null;
         typing = false;
         const reply = better || r.reply;
         if (reply) await act('smsReply', { thread: th, text: reply });
+        if (wasRunning) await act('control', { running: true });
       }
       if (A.V && !A.V.running) await act('control', { running: true });
     } finally { busy = false; $('rpSend').disabled = false; }

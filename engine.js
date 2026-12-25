@@ -743,7 +743,8 @@
         if (checks(cur).every(c => c.ok)) { cur.closed = S.t; log(`${cur.id} closed and verified: the reporter confirmed by text.`, true); }
         return { thread: th.id, incident: cur.id, action: 'confirmed' };
       }
-      if (C.stillNeed && C.stillNeed(text)) {
+      // "still need help", or a new problem at the same place ("he is bleeding as well"), reopens the case
+      if ((C.stillNeed && C.stillNeed(text)) || (EN(th) && CH.topics(text).length)) {
         cur.status = 'open'; p.done = null; p.asked = null; cur.trend = 1; cur.people = Math.max(cur.people, 1); cur.hazard = Math.max(cur.hazard, 30);
         log(`${cur.id} reopened: the reporter says they still need help.`, true);
         out(th, EN(th) ? CH.reopen(th, text, cur.type) : C.reply.reopened ? C.reply.reopened(th, seed) : C.reply.updated(th, seed));

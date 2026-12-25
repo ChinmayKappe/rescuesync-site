@@ -15,7 +15,7 @@ const OUTLETS = /^(the )?(times of india|hindustan times|indian express|the hind
 
 // a real incident, not a plan, a drill, sport or politics
 const INCIDENT = /\b(fire|blaze|gutted|charred|collaps\w*|caved?[- ]in|flood\w*|waterlog\w*|inundat\w*|deluge|accident|crash\w*|collid\w*|run over|mowed|overturn\w*|gas leak|cylinder (blast|explosion)|explosion|blast|drown\w*|landslide|landslip|tree (fall|falls|fell|collapse)|uprooted|electrocut\w*|stampede|rescued?|rescue operation|ndrf|fire brigade|fire tenders?|short circuit|trapped|wall collapse|slab collapse)\b/i;
-const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|playing with fire|play with fire|line of fire|fire up|firing|fire(d)? (at|on) (the )?(govt|government|bmc|pmc|pcmc|centre|state)|fires? back|opens? fire|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
+const NOT = /\b(mock drill|drill|preparedness|awareness|audit|safety week|plan(s|ned)?|budget|policy|tender process|election|poll|polls|stock|shares|sensex|nifty|ipl|cricket|match|box office|film|movie|trailer|review|opinion|editorial|ceasefire|under fire|playing with fire|play with fire|line of fire|fire up|firing|fire(d)? (at|on) (the )?(govt|government|bmc|pmc|pcmc|centre|state)|fires? back|open(s|ed)? fire|shooter|shooting|shots? fired|gun\w*|firing|arrested|crime|fired from|hire|murder|stabb\w*|shot dead|robbery|rape|assault|court|bail|verdict|explained|how to|tips|quiz|anniversary|years after|years ago|panel|flags|fine[ds]?|penalty|probe|inquiry|compensation|recommends|report says|celebrat\w*|fans|wins|winner|bigg boss|show|festival|concert|rally|protest)\b/i;
 
 const PCMC = /\b(pimpri|chinchwad|pcmc|hinjewadi|hinjawadi|bhosari|chakan|wakad|moshi|akurdi|nigdi|ravet|tathawade|punawale|dighi|talawade|chikhli|thergaon|sangvi|dapodi|kasarwadi)\b/i;
 const PUNE = /\b(pune|pmc|kothrud|hadapsar|katraj|swargate|shivajinagar|deccan|yerawada|yerwada|kondhwa|wagholi|kharadi|viman nagar|baner|aundh|warje|sinhagad|bibwewadi|camp|kalyani nagar|koregaon park|hingne|dhayari|undri|mundhwa|lohegaon|pashan|sus)\b/i;
@@ -42,6 +42,7 @@ function parse(xml) {
     const x = m[1], source = tag(x, 'source'), srcUrl = (x.match(/<source url="([^"]+)"/) || [])[1] || '';
     let title = tag(x, 'title');
     if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+    if (source && title.endsWith(' | ' + source)) title = title.slice(0, -(source.length + 3));
     out.push({ title, link: tag(x, 'link'), time: Date.parse(tag(x, 'pubDate')) || 0, source, srcUrl });
   }
   return out;
@@ -70,7 +71,7 @@ function pick(raw, days = 14) {
     const city = cityOf(it.title, it.asked); if (!city) continue;
     const kind = (KIND.find(([, re]) => re.test(it.title)) || ['other'])[0], spots = places(it.title);
     // the same emergency from several outlets: similar words, or the same kind at the same place within a day
-    if (kept.some(k => same(k.title, it.title) || (k.kind === kind && Math.abs(k.time - it.time) < 864e5 && k.spots.some(x => spots.includes(x))))) continue;
+    if (kept.some(k => same(k.title, it.title) || (k.city === city && Math.abs(k.time - it.time) < 864e5 && k.spots.some(x => spots.includes(x)) && (k.kind === kind || [k.kind, kind].every(x => x === 'fire' || x === 'gas'))))) continue;
     kept.push({ id: 'n' + kept.length, title: it.title, city, cityName: CITIES[city].name, kind, source: it.source, url: it.link, time: it.time, spots });
     if (kept.length >= 40) break;
   }

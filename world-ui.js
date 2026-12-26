@@ -67,7 +67,7 @@
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
       pins = L.layerGroup().addTo(map);
       // place names next to the pins once the map is close enough to read them
-      const names = () => $('newsMap').classList.toggle('names', map.getZoom() >= 11.5);
+      const names = () => $('newsMap').classList.toggle('names', city !== 'all' || map.getZoom() >= 11.5);
       map.on('zoomend', names); map.whenReady(names);
       if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('newsMap'));
       map.on('focus', () => map.scrollWheelZoom.enable()); map.on('blur', () => map.scrollWheelZoom.disable());
@@ -91,6 +91,7 @@
     if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 14 });
     else if (pts.length === 1) map.setView(pts[0], 13);
     else map.fitBounds(VIEW[city]);
+    $('newsMap').classList.toggle('names', city !== 'all' || map.getZoom() >= 11.5);
     const off = list.length - shown.length;
     $('newsMapNote').textContent = `Each number on the map matches a report in the list. Pins mark the area the news names, not the exact building.${city === 'all' ? ' Pick a city or zoom in to see the place names.' : ''}${off ? ` ${off} report${off > 1 ? 's don\'t' : ' doesn\'t'} name an area, so ${off > 1 ? 'they have' : 'it has'} no pin.` : ''}`;
   }

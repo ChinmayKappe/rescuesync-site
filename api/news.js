@@ -36,6 +36,66 @@ const KIND = [
   ['water', /\b(drown\w*)\b/i],
 ];
 
+// Where each report happened, for the map: neighbourhoods, chowks and roads that headlines name, with the
+// approximate centre of each (from OpenStreetMap). A pin marks the area, not the exact building. When a
+// headline names no area we know, the report gets no pin of its own.
+const PLACES = {
+  pune: {   // Pune and Pimpri-Chinchwad
+    'Shivajinagar|Shivaji Nagar': [18.5308, 73.8475], 'Deccan|Deccan Gymkhana': [18.5167, 73.8414], 'Goodluck Chowk': [18.5170, 73.8410],
+    'FC Road|Fergusson College Road': [18.5230, 73.8410], 'JM Road|Jangli Maharaj Road': [18.5200, 73.8470], 'Kothrud': [18.5074, 73.8077],
+    'Karve Nagar': [18.4900, 73.8200], 'Karve Road': [18.5060, 73.8290], 'Erandwane': [18.5100, 73.8300], 'Warje': [18.4847, 73.8010],
+    'Swargate': [18.5018, 73.8636], 'Shankarsheth Road': [18.5000, 73.8700], 'Katraj': [18.4529, 73.8652], 'Katraj tunnel|Katraj ghat': [18.4180, 73.8580],
+    'Bibwewadi': [18.4700, 73.8650], 'Kondhwa': [18.4700, 73.8900], 'NIBM Road|NIBM': [18.4800, 73.9000], 'Undri': [18.4560, 73.9100],
+    'Wanowrie': [18.4950, 73.8990], 'Hadapsar': [18.5089, 73.9260], 'Magarpatta': [18.5150, 73.9290], 'Manjri': [18.5160, 73.9750],
+    'Fursungi': [18.4720, 73.9700], 'Mundhwa': [18.5330, 73.9300], 'Kharadi': [18.5515, 73.9430], 'Wagholi': [18.5793, 73.9789],
+    'Viman Nagar': [18.5679, 73.9143], 'Lohegaon': [18.5960, 73.9230], 'Dhanori': [18.5910, 73.9000], 'Vishrantwadi': [18.5740, 73.8780],
+    'Yerawada|Yerwada': [18.5530, 73.8800], 'Kalyani Nagar': [18.5480, 73.9020], 'Koregaon Park': [18.5362, 73.8940], 'Pune Camp|Camp area': [18.5150, 73.8780],
+    'Pune station|Pune railway station': [18.5285, 73.8740], 'Sangamwadi': [18.5390, 73.8640], 'Aundh': [18.5590, 73.8080], 'Baner': [18.5590, 73.7868],
+    'Balewadi': [18.5770, 73.7790], 'Pashan': [18.5400, 73.7950], 'Bavdhan': [18.5170, 73.7780], 'Chandni Chowk': [18.5080, 73.7810],
+    'Sinhagad Road': [18.4800, 73.8250], 'Hingne': [18.4880, 73.8200], 'Dhayari': [18.4500, 73.8090], 'Narhe': [18.4530, 73.8240],
+    'Ambegaon': [18.4560, 73.8380], 'Sadashiv Peth': [18.5100, 73.8490], 'Shaniwar Peth': [18.5190, 73.8550], 'Kasba Peth': [18.5220, 73.8590],
+    'Budhwar Peth': [18.5160, 73.8570], 'Narayan Peth': [18.5160, 73.8510], 'Shaniwar Wada': [18.5195, 73.8553],
+    'Pimpri': [18.6298, 73.7997], 'Chinchwad': [18.6440, 73.7800], 'Akurdi': [18.6480, 73.7650], 'Nigdi': [18.6550, 73.7700],
+    'Bhosari': [18.6200, 73.8500], 'Moshi': [18.6700, 73.8500], 'Chakan': [18.7600, 73.8630], 'Chimbli': [18.7030, 73.8330],
+    'Hinjewadi|Hinjawadi': [18.5913, 73.7389], 'Wakad': [18.5980, 73.7650], 'Ravet': [18.6460, 73.7380], 'Tathawade': [18.6250, 73.7450],
+    'Punawale': [18.6300, 73.7300], 'Thergaon': [18.6100, 73.7700], 'Sangvi': [18.5770, 73.8190], 'Pimple Saudagar': [18.5980, 73.8030],
+    'Dapodi': [18.5830, 73.8330], 'Kasarwadi': [18.6040, 73.8200], 'Dighi': [18.6170, 73.8700], 'Talawade': [18.6870, 73.7900],
+    'Chikhli': [18.6780, 73.8100], 'Alandi': [18.6770, 73.8970], 'Talegaon': [18.7350, 73.6750],
+  },
+  mumbai: {
+    'Colaba': [18.9067, 72.8147], 'Cuffe Parade': [18.9150, 72.8200], 'Nariman Point': [18.9260, 72.8230], 'Churchgate': [18.9322, 72.8264],
+    'CST|CSMT|Chhatrapati Shivaji Maharaj Terminus': [18.9398, 72.8355], 'Marine Drive': [18.9440, 72.8230],
+    'Walkeshwar': [18.9460, 72.7950], 'Malabar Hill': [18.9550, 72.8050], 'Girgaon': [18.9550, 72.8150], 'Kalbadevi': [18.9480, 72.8280],
+    'Grant Road': [18.9630, 72.8160], 'Tardeo': [18.9700, 72.8120], 'Breach Candy': [18.9700, 72.8050], 'Mumbai Central': [18.9690, 72.8190],
+    'Mazgaon': [18.9650, 72.8430], 'Byculla': [18.9790, 72.8330], 'Lower Parel': [18.9950, 72.8300], 'Parel': [19.0020, 72.8400],
+    'Worli': [19.0100, 72.8170], 'Prabhadevi': [19.0160, 72.8290], 'Dadar': [19.0180, 72.8440], 'Wadala': [19.0170, 72.8650],
+    'Matunga': [19.0270, 72.8550], "King's Circle|Kings Circle|Matunga Circle": [19.0273, 72.8573], 'Antop Hill': [19.0250, 72.8680],
+    'Sion': [19.0390, 72.8620], 'Mahim': [19.0410, 72.8400], 'Dharavi': [19.0400, 72.8530], 'Bandra': [19.0600, 72.8360],
+    'BKC|Bandra Kurla Complex': [19.0660, 72.8650], 'Khar': [19.0700, 72.8370], 'Khar West': [19.0710, 72.8340], 'Santacruz': [19.0810, 72.8410],
+    'Kalina': [19.0750, 72.8650], 'Vile Parle': [19.1000, 72.8450], 'Juhu': [19.1000, 72.8270], 'Andheri': [19.1190, 72.8470],
+    'Versova': [19.1310, 72.8150], 'Jogeshwari': [19.1380, 72.8490], 'Goregaon': [19.1650, 72.8490], 'Malad': [19.1870, 72.8480],
+    'Kandivali': [19.2050, 72.8520], 'Borivali': [19.2290, 72.8570], 'Dahisar': [19.2500, 72.8590], 'Kurla': [19.0650, 72.8790],
+    'Chunabhatti': [19.0520, 72.8700], 'Tilak Nagar': [19.0660, 72.8930], 'Chembur': [19.0620, 72.9000], 'Govandi': [19.0550, 72.9150],
+    'Shivaji Nagar|Shivajinagar': [19.0600, 72.9270], 'Mankhurd': [19.0480, 72.9320], 'Ghatkopar': [19.0860, 72.9080], 'Sakinaka|Saki Naka': [19.1030, 72.8880],
+    'Marol': [19.1190, 72.8820], 'Chandivali': [19.1100, 72.8980], 'Powai': [19.1180, 72.9050], 'Vikhroli': [19.1110, 72.9280],
+    'Kanjurmarg': [19.1290, 72.9330], 'Bhandup': [19.1440, 72.9370], 'Mulund': [19.1720, 72.9560],
+  },
+};
+const CENTRE = { pune: [18.5204, 73.8567], pcmc: [18.6298, 73.7997], mumbai: [19.0760, 72.8777] };
+const LOOKUP = Object.fromEntries(Object.entries(PLACES).map(([k, list]) => [k, Object.entries(list).flatMap(([names, at]) =>
+  names.split('|').map(n => ({ name: names.split('|')[0], re: new RegExp(`(^|[^a-z])${n.toLowerCase().replace(/[.*+?^${}()[\]\\]/g, '\\$&').replace(/'/g, "['’]?").replace(/ /g, '[\\s-]*')}(?![a-z])`, 'i'), len: n.length, at })))]));
+// the first area a headline names, and the most specific one at that spot ("Khar West" before "Khar")
+function locate(title, city) {
+  let best = null;
+  title = title.replace(/pimpri[\s-]*chinchwad/ig, ' ');   // the whole city, not an area in it
+  for (const p of LOOKUP[city === 'mumbai' ? 'mumbai' : 'pune']) {
+    const m = title.match(p.re); if (!m) continue;
+    const i = m.index + m[1].length;
+    if (!best || i < best.index || (i === best.index && p.len > best.len)) best = { ...p, index: i };
+  }
+  return best ? { place: best.name, lat: best.at[0], lng: best.at[1] } : null;
+}
+
 const decode = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
 const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)); return m ? decode(m[1]) : ''; };
 
@@ -76,7 +136,7 @@ function pick(raw, days = 14) {
     // the same emergency from several outlets: similar words, or the same kind at the same place within a day
     const nums = t => (t.match(/\b\d{2,}\b/g) || []);
     if (kept.some(k => same(k.title, it.title) || (k.city === city && k.kind === kind && Math.abs(k.time - it.time) < 864e5 && nums(k.title).some(n => nums(it.title).includes(n))) || (k.city === city && k.kind === kind && Math.abs(k.time - it.time) < 864e5 && same(k.title, it.title, 0.5)) || (k.city === city && Math.abs(k.time - it.time) < 864e5 && k.spots.some(x => spots.includes(x)) && (k.kind === kind || [k.kind, kind].every(x => x === 'fire' || x === 'gas'))))) continue;
-    kept.push({ id: 'n' + kept.length, title: it.title, city, cityName: CITIES[city].name, kind, source: it.source, url: it.link, time: it.time, spots });
+    kept.push({ id: 'n' + kept.length, title: it.title, city, cityName: CITIES[city].name, kind, source: it.source, url: it.link, time: it.time, spots, ...(locate(it.title, city) || {}) });
     if (kept.length >= 40) break;
   }
   return kept.map(({ spots, ...k }) => k);
@@ -111,3 +171,5 @@ module.exports = handler;
 module.exports.getNews = getNews;
 module.exports.parse = parse;
 module.exports.pick = pick;
+module.exports.locate = locate;
+module.exports.CENTRE = CENTRE;

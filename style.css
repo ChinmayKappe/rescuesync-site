@@ -1170,3 +1170,27 @@ html[data-big="1"] body{zoom:1.18}
 .nt a:hover{text-decoration:underline}
 .nt small{color:var(--muted);font-size:13px}
 .nempty{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--muted)}
+
+/* Live alerts map */
+.nwrap{display:grid;gap:16px;margin-bottom:28px}
+.nwrap .nlist{margin:0}
+@media (min-width:1000px){.nwrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.nmapbox{position:sticky;top:84px;order:2}}
+.nmapbox{display:grid;gap:8px}
+.nmapbox[hidden]{display:none}
+.nmap{height:min(70vh,560px);min-height:320px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:var(--panel);z-index:0}
+.nmapnote{margin:0;color:var(--muted);font-size:13px}
+:root[data-theme=dark] .nmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+.npin,.nnum{--k:#6b6259;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--k);color:#fff;font-family:inherit;font-weight:700;font-size:13px;line-height:1;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.nnum{flex:none;cursor:pointer;padding:0;margin-top:1px}
+.nnum:hover{transform:scale(1.1)}
+.nnum.none{--k:transparent;color:var(--muted);border:2px dashed var(--line);box-shadow:none;cursor:default}
+.k-fire{--k:#c8261e}.k-gas{--k:#b5441a}.k-collapse{--k:#7a5230}.k-flood{--k:#1f6fa8}.k-water{--k:#1b8a99}.k-accident{--k:#5b4ba0}.k-tree{--k:#2f7d46}.k-other{--k:#6b6259}
+.nitem.hl{outline:3px solid var(--k,#c8261e);outline-color:#e07a1f}
+.npop{display:grid;gap:4px;font-family:inherit}
+.npop b{font-size:14px;line-height:1.35}
+.npop small{color:#5d564f}
+.npop a{font-weight:600}
+.nmap .nlabel{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:600 12px/1.4 inherit;font-family:inherit;box-shadow:0 1px 3px rgba(0,0,0,.2);display:none}
+.nmap .nlabel::before{display:none}
+.nmap.names .nlabel{display:block}

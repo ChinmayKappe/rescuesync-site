@@ -37,11 +37,68 @@
   }
 
   // ---------- the page ----------
-  function newsRow(n) {
-    const [icon, label] = NEWS_KIND[n.kind] || NEWS_KIND.other;
-    return `<li class="nitem"><span class="nic" aria-hidden="true">${icon}</span><span class="nt">
-      <a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
-      <small><b>${esc(n.source)}</b> · ${esc(n.cityName)} · ${esc(label)} · ${ago(n.time)}</small></span></li>`;
+  function newsRow(n, i) {
+    const [icon, label] = NEWS_KIND[n.kind] || NEWS_KIND.other, pinned = n.lat != null;
+    const num = pinned ? `<button type="button" class="nnum k-${esc(n.kind)}" data-pin="${esc(n.id)}" title="Show on the map" aria-label="Report ${i + 1}: show ${esc(n.place)} on the map">${i + 1}</button>`
+      : `<span class="nnum none" title="The report doesn't name an area" aria-label="Report ${i + 1}, not on the map">${i + 1}</span>`;
+    return `<li class="nitem" id="ni-${esc(n.id)}">${num}<span class="nt">
+      <a href="${esc(n.url)}" target="_blank" rel="noopener"><span aria-hidden="true">${icon}</span> ${esc(n.title)}</a>
+      <small><b>${esc(n.source)}</b> · ${pinned ? `📍 ${esc(n.place)}, ${esc(n.cityName)}` : `${esc(n.cityName)}, area not named`} · ${esc(label)} · ${ago(n.time)}</small></span></li>`;
+  }
+
+  // ---------- the map: one numbered pin per report, at the area the headline names ----------
+  // Leaflet (vendor/leaflet) with OpenStreetMap tiles, loaded only when this page opens.
+  let map = null, pins = null, mapReady = null, marks = {};
+  const VIEW = { all: [[18.40, 72.78], [19.28, 74.00]], pune: [[18.42, 73.73], [18.62, 73.99]], pcmc: [[18.56, 73.70], [18.78, 73.92]], mumbai: [[18.89, 72.78], [19.27, 72.98]] };
+  function leaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    return mapReady ||= new Promise((ok, bad) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = 'vendor/leaflet/leaflet.js'; js.onload = () => ok(window.L); js.onerror = bad; document.head.appendChild(js);
+    });
+  }
+  async function paintMap(list) {
+    const box = $('newsMapBox'); if (!box) return;
+    box.hidden = !(news?.live && news.items.length);
+    if (box.hidden) return;
+    let L; try { L = await leaflet(); } catch (e) { box.hidden = true; return; }
+    if (!map) {
+      map = L.map('newsMap', { scrollWheelZoom: false, zoomSnap: 0.5 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
+      pins = L.layerGroup().addTo(map);
+      // place names next to the pins once the map is close enough to read them
+      const names = () => $('newsMap').classList.toggle('names', map.getZoom() >= 11.5);
+      map.on('zoomend', names); map.whenReady(names);
+      if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('newsMap'));
+      map.on('focus', () => map.scrollWheelZoom.enable()); map.on('blur', () => map.scrollWheelZoom.disable());
+    }
+    map.invalidateSize();
+    pins.clearLayers(); marks = {};
+    const at = {}, shown = list.map((n, i) => ({ n, i })).filter(x => x.n.lat != null);
+    for (const { n, i } of shown) {
+      // reports at the same area sit in a small ring so every number can be seen
+      const key = n.lat + ',' + n.lng, k = at[key] = (at[key] || 0) + 1, a = k * 2.1, r = k > 1 ? 0.0016 * Math.ceil((k - 1) / 6) : 0;
+      const ll = [n.lat + r * Math.sin(a), n.lng + r * Math.cos(a)], [icon, label] = NEWS_KIND[n.kind] || NEWS_KIND.other;
+      const m = L.marker(ll, { title: `${i + 1}. ${n.place}`, alt: `Report ${i + 1}, ${n.place}`, riseOnHover: true,
+        icon: L.divIcon({ className: '', html: `<span class="npin k-${esc(n.kind)}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] }) });
+      m.bindTooltip(esc(n.place), { permanent: true, direction: 'right', offset: [14, 0], className: 'nlabel' });
+      m.bindPopup(`<div class="npop"><small>${icon} ${esc(label)} · 📍 ${esc(n.place)}, ${esc(n.cityName)} (area)</small><b>${esc(n.title)}</b><small>${esc(n.source)} · ${ago(n.time)}</small><a href="${esc(n.url)}" target="_blank" rel="noopener">Read the article</a></div>`, { maxWidth: 280 });
+      m.on('click', () => { const li = $('ni-' + n.id); if (li) { li.classList.add('hl'); setTimeout(() => li.classList.remove('hl'), 1600); } });
+      m.addTo(pins); marks[n.id] = m;
+    }
+    const pts = shown.map(x => marks[x.n.id].getLatLng());
+    await new Promise(r => requestAnimationFrame(r)); map.invalidateSize();
+    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 14 });
+    else if (pts.length === 1) map.setView(pts[0], 13);
+    else map.fitBounds(VIEW[city]);
+    const off = list.length - shown.length;
+    $('newsMapNote').textContent = `Each number on the map matches a report in the list. Pins mark the area the news names, not the exact building.${city === 'all' ? ' Pick a city or zoom in to see the place names.' : ''}${off ? ` ${off} report${off > 1 ? 's don\'t' : ' doesn\'t'} name an area, so ${off > 1 ? 'they have' : 'it has'} no pin.` : ''}`;
+  }
+  function showPin(id) {
+    const m = marks[id]; if (!m || !map) return;
+    $('newsMap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    map.setView(m.getLatLng(), Math.max(map.getZoom(), 14), { animate: true });
+    setTimeout(() => m.openPopup(), 300);
   }
   function cityCards() {
     return cities().filter(c => RAIN_CITIES.includes(c.key)).map(c => {
@@ -62,15 +119,17 @@
     $('newsSum').innerHTML = news?.live ? `<div><b>${count('pune')}</b><span>Pune</span></div><div><b>${count('pcmc')}</b><span>Pimpri-Chinchwad</span></div><div><b>${count('mumbai')}</b><span>Mumbai</span></div><div><b>${items.length}</b><span>reports in 14 days</span></div>` : '';
     $('newsList').innerHTML = !news ? '<li class="muted">Loading…</li>'
       : !news.live ? `<li class="nempty">The news loads on the live website, <a href="https://rescuesync-site.vercel.app/#world" target="_blank" rel="noopener">rescuesync-site.vercel.app</a>, or on the RescueSync server. Nothing is shown here rather than made-up examples.</li>`
-      : list.length ? list.map(newsRow).join('')
+      : list.length ? list.map((n, i) => newsRow(n, i)).join('')
       : `<li class="nempty">No confirmed emergency reports for ${city === 'all' ? 'these cities' : esc({ pune: 'Pune', pcmc: 'Pimpri-Chinchwad', mumbai: 'Mumbai' }[city])} in the past 14 days.</li>`;
     $('worldCities').innerHTML = cityCards();
+    paintMap(list);
   }
 
   // ---------- events ----------
   $('newsFilter')?.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; city = b.dataset.c; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); paint(); });
   document.addEventListener('click', e => {
     if (e.target.closest('#newsRefresh')) { loadNews(true); return; }
+    const pin = e.target.closest('[data-pin]'); if (pin) { showPin(pin.dataset.pin); return; }
     const b = e.target.closest('[data-drill]'); if (b) window.RSApp?.runScenario(b.dataset.drill);
   });
   setInterval(() => { if (shown) loadNews(); }, 60e3);

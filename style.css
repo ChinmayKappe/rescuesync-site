@@ -1201,3 +1201,17 @@ html[data-big="1"] body{zoom:1.18}
 .npop .nnear { margin-top: .45rem; padding-top: .4rem; border-top: 1px solid rgba(127,127,127,.3); }
 .npop .nnear ul { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .2rem; font-size: .8rem; }
 .npop .nnear a { display: inline; margin: 0; }
+/* live alerts: official government warnings (NDMA SACHET) */
+.ow-title small { font-size: .7rem; font-weight: 600; letter-spacing: .04em; padding: .15rem .45rem; border-radius: 99px; background: rgba(127,127,127,.15); vertical-align: middle; margin-left: .4rem; }
+.offwarn { display: grid; gap: .6rem; margin: 0 0 1.4rem; }
+.ow { border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 9%, transparent); border-radius: 12px; padding: .75rem .95rem; }
+.ow.old { opacity: .75; background: transparent; }
+.ow p { margin: .2rem 0; }
+.ow-top { font-size: .9rem; }
+.ow-sev { display: inline-block; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #fff; background: var(--c); border-radius: 6px; padding: .1rem .4rem; }
+.ow-h { font-weight: 600; line-height: 1.4; }
+.ow-l { line-height: 1.5; opacity: .85; }
+.ow-i, .ow-m { font-size: .82rem; opacity: .85; }
+.ow-none { margin: 0; padding: .7rem .95rem; border-radius: 12px; background: rgba(63,143,95,.1); border: 1px solid rgba(63,143,95,.35); }
+.ow-old summary { cursor: pointer; font-size: .88rem; margin: .2rem 0 .5rem; }
+.ow-old .ow { margin-bottom: .5rem; }

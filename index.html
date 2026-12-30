@@ -532,13 +532,16 @@
 <!-- ================= WORLD ================= -->
 <section data-view="world" id="view-world" hidden>
   <div class="wrap page">
-    <div class="ph"><div><h1>Emergency news: Pune, PCMC and Mumbai</h1><p class="sec-lede">Fires, building collapses, floods, accidents and rescues reported in the past 14 days by established news outlets. Each item links to the original article. RescueSync only collects these headlines; it does not check them itself.</p></div></div>
+    <div class="ph"><div><h1>Live alerts: Pune, PCMC and Mumbai</h1><p class="sec-lede">Official government warnings first, straight from the National Disaster Management Authority's alert system. Then fires, building collapses, floods, accidents and rescues reported in the past 14 days by established news outlets. Each item links to its source. RescueSync only collects these; it does not check them itself.</p></div></div>
     <div class="nbar">
       <div class="seg" id="newsFilter" role="group" aria-label="City">
         <button type="button" data-c="all" class="on">All</button><button type="button" data-c="pune">Pune</button><button type="button" data-c="pcmc">Pimpri-Chinchwad</button><button type="button" data-c="mumbai">Mumbai</button>
       </div>
       <span class="nstatus" id="newsStatus"></span>
     </div>
+    <h2 class="sec2 ow-title">Official government warnings <small>NDMA SACHET</small></h2>
+    <div class="offwarn" id="offWarn" aria-live="polite"></div>
+    <h2 class="sec2">News reports</h2>
     <div class="wsum nsum" id="newsSum"></div>
     <div class="nwrap">
       <div class="nmapbox" id="newsMapBox" hidden><label class="nfac"><input type="checkbox" id="newsFac"> Show real <span><i class="fd h"></i> hospitals,</span> <span><i class="fd f"></i> fire stations</span> and <span><i class="fd p"></i> police stations</span></label>
@@ -550,7 +553,7 @@
     <h2 class="sec2">Rain watch</h2>
     <p class="sec-lede">Three-day rain forecast from Open-Meteo, judged with the India Meteorological Department's words: heavy rain is 64.5 mm or more in a day.</p>
     <div class="wcities" id="worldCities"></div>
-    <p class="muted small">Sources: headlines from Google News, kept only from established outlets (such as The Times of India, Hindustan Times, The Indian Express, Mid-day, Pune Mirror, Lokmat Times and NDTV) and only when the headline names a place in Pune, Pimpri-Chinchwad or Mumbai. Hospitals, fire stations and police stations come from open map data: OpenStreetMap contributors (ODbL) and the Overture Maps Foundation (CDLA-Permissive-2.0), release of 16 December 2026. Some entries may be out of date, so check before relying on one. Weather from Open-Meteo (CC BY 4.0). In a real emergency, call 112.</p>
+    <p class="muted small">Sources: official warnings from SACHET, the National Disaster Management Authority's Common Alerting Protocol system, as issued by the Maharashtra State Disaster Management Authority, IMD, the Forest Survey of India and others. Headlines from Google News, kept only from established outlets (such as The Times of India, Hindustan Times, The Indian Express, Mid-day, Pune Mirror, Lokmat Times and NDTV) and only when the headline names a place in Pune, Pimpri-Chinchwad or Mumbai. Hospitals, fire stations and police stations come from open map data: OpenStreetMap contributors (ODbL) and the Overture Maps Foundation (CDLA-Permissive-2.0), release of 16 December 2026. Some entries may be out of date, so check before relying on one. Weather from Open-Meteo (CC BY 4.0). In a real emergency, call 112.</p>
   </div>
 </section>
 

@@ -1194,3 +1194,10 @@ html[data-big="1"] body{zoom:1.18}
 .nmap .nlabel{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:600 12px/1.4 inherit;font-family:inherit;box-shadow:0 1px 3px rgba(0,0,0,.2);display:none}
 .nmap .nlabel::before{display:none}
 .nmap.names .nlabel{display:block}
+/* live alerts map: real facilities */
+.nfac { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-size: .85rem; margin: 0 0 .45rem; cursor: pointer; }
+.nfac .fd { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); vertical-align: -1px; }
+.fd.h { background: #d63b3b; } .fd.f { background: #e27a12; } .fd.p { background: #2f6fd6; }
+.npop .nnear { margin-top: .45rem; padding-top: .4rem; border-top: 1px solid rgba(127,127,127,.3); }
+.npop .nnear ul { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .2rem; font-size: .8rem; }
+.npop .nnear a { display: inline; margin: 0; }

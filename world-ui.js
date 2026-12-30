@@ -50,6 +50,39 @@
   // Leaflet (vendor/leaflet) with OpenStreetMap tiles, loaded only when this page opens.
   let map = null, pins = null, mapReady = null, marks = {};
   const VIEW = { all: [[18.40, 72.78], [19.28, 74.00]], pune: [[18.42, 73.73], [18.62, 73.99]], pcmc: [[18.56, 73.70], [18.78, 73.92]], mumbai: [[18.89, 72.78], [19.27, 72.98]] };
+  // real hospitals, fire stations and police stations (facilities.js, from OpenStreetMap / Overture open data)
+  let facReady = null, facLayer = null;
+  const FAC = { h: ['🏥', 'Hospital'], f: ['🚒', 'Fire station'], p: ['🚓', 'Police station'] };
+  function facilities() {
+    if (self.RS_FACILITIES) return Promise.resolve(self.RS_FACILITIES);
+    return facReady ||= new Promise(ok => { const js = document.createElement('script'); js.src = 'facilities.js'; js.onload = () => ok(self.RS_FACILITIES); js.onerror = () => ok(null); document.head.appendChild(js); });
+  }
+  const km = (a, b, c, d) => { const x = (d - b) * Math.cos((a + c) / 2 * Math.PI / 180), y = c - a; return 111.2 * Math.hypot(x, y); };
+  function nearest(lat, lng, kind) {
+    let best = null;
+    for (const r of self.RS_FACILITIES?.rows || []) {
+      if (r[0] !== kind || r[5]) continue;
+      const d = km(lat, lng, r[2], r[3]); if (!best || d < best.d) best = { name: r[1], lat: r[2], lng: r[3], d };
+    }
+    return best && best.d < 15 ? best : null;
+  }
+  function nearBlock(n) {
+    const rows = ['f', 'h', 'p'].map(k => [k, nearest(n.lat, n.lng, k)]).filter(x => x[1]);
+    if (!rows.length) return '';
+    return `<div class="nnear"><small>Nearest to ${esc(n.place)} (straight line from the area's centre):</small><ul>${rows.map(([k, f]) =>
+      `<li>${FAC[k][0]} <b>${esc(f.name)}</b> · ${f.d < 1 ? Math.round(f.d * 1000) + ' m' : f.d.toFixed(1) + ' km'} · <a href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${f.lat}%2C${f.lng}%3B${n.lat}%2C${n.lng}" target="_blank" rel="noopener">route</a></li>`).join('')}</ul></div>`;
+  }
+  async function paintFacilities(L) {
+    const on = $('newsFac')?.checked;
+    if (!on) { if (facLayer) facLayer.remove(); return; }
+    const F = await facilities(); if (!F || !map) return;
+    if (!facLayer) {
+      const ren = L.canvas({ padding: 0.3 }), COL = { h: '#d63b3b', f: '#e27a12', p: '#2f6fd6' };
+      facLayer = L.layerGroup(F.rows.map(r => L.circleMarker([r[2], r[3]], { renderer: ren, radius: r[0] === 'h' ? 4 : 6, color: '#fff', weight: 1.5, fillColor: COL[r[0]], fillOpacity: .95 })
+        .bindPopup(`<div class="npop"><small>${FAC[r[0]][0]} ${r[5] ? 'Police outpost (chowki)' : FAC[r[0]][1]}</small><b>${esc(r[1])}</b><small>Open map data (OpenStreetMap / Overture, ${esc(F.release)}). Check before relying on it.</small><a href="https://www.openstreetmap.org/?mlat=${r[2]}&mlon=${r[3]}#map=17/${r[2]}/${r[3]}" target="_blank" rel="noopener">Open in OpenStreetMap</a></div>`, { maxWidth: 260, minWidth: 200 })));
+    }
+    facLayer.addTo(map);
+  }
   function leaflet() {
     if (window.L) return Promise.resolve(window.L);
     return mapReady ||= new Promise((ok, bad) => {
@@ -61,7 +94,7 @@
     const box = $('newsMapBox'); if (!box) return;
     box.hidden = !(news?.live && news.items.length);
     if (box.hidden) return;
-    let L; try { L = await leaflet(); } catch (e) { box.hidden = true; return; }
+    let L; try { [L] = await Promise.all([leaflet(), facilities()]); } catch (e) { box.hidden = true; return; }
     if (!map) {
       map = L.map('newsMap', { scrollWheelZoom: false, zoomSnap: 0.5 });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
@@ -71,7 +104,9 @@
       map.on('zoomend', names); map.whenReady(names);
       if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('newsMap'));
       map.on('focus', () => map.scrollWheelZoom.enable()); map.on('blur', () => map.scrollWheelZoom.disable());
+      $('newsFac')?.addEventListener('change', () => paintFacilities(L));
     }
+    paintFacilities(L);
     map.invalidateSize();
     pins.clearLayers(); marks = {};
     const at = {}, shown = list.map((n, i) => ({ n, i })).filter(x => x.n.lat != null);
@@ -82,7 +117,7 @@
       const m = L.marker(ll, { title: `${i + 1}. ${n.place}`, alt: `Report ${i + 1}, ${n.place}`, riseOnHover: true,
         icon: L.divIcon({ className: '', html: `<span class="npin k-${esc(n.kind)}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] }) });
       m.bindTooltip(esc(n.place), { permanent: true, direction: 'right', offset: [14, 0], className: 'nlabel' });
-      m.bindPopup(`<div class="npop"><small>${icon} ${esc(label)} · 📍 ${esc(n.place)}, ${esc(n.cityName)} (area)</small><b>${esc(n.title)}</b><small>${esc(n.source)} · ${ago(n.time)}</small><a href="${esc(n.url)}" target="_blank" rel="noopener">Read the article</a></div>`, { maxWidth: 280 });
+      m.bindPopup(`<div class="npop"><small>${icon} ${esc(label)} · 📍 ${esc(n.place)}, ${esc(n.cityName)} (area)</small><b>${esc(n.title)}</b><small>${esc(n.source)} · ${ago(n.time)}</small><a href="${esc(n.url)}" target="_blank" rel="noopener">Read the article</a>${nearBlock(n)}</div>`, { maxWidth: 300, minWidth: 250 });
       m.on('click', () => { const li = $('ni-' + n.id); if (li) { li.classList.add('hl'); setTimeout(() => li.classList.remove('hl'), 1600); } });
       m.addTo(pins); marks[n.id] = m;
     }

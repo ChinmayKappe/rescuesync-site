@@ -1264,7 +1264,8 @@ html[data-big="1"] body{zoom:1.18}
 @media(max-width:760px){.simx-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.simx-ctl{flex-direction:column;align-items:stretch}.simx-play{justify-content:center}}
 .simx .stage{background:#07090f}
 .simx .stage::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#07090fcc,transparent 22%,transparent 62%,#07090fd9),radial-gradient(ellipse at center,transparent 55%,#07090f99)}
-.simx .sim-labels,.simx .hud,.simx .scard3,.simx .rail,.simx .cue,.simx .sim-fail{z-index:2}
+.simx .sim-labels{z-index:2}.simx .hud,.simx .scard3,.simx .rail,.simx .cue,.simx .sim-fail{z-index:3}
+.sim-fade{position:absolute;inset:0;z-index:2;background:#000;opacity:0;pointer-events:none}
 .simx .lbl{background:rgba(255,255,255,.94);border-radius:10px;font-size:12.5px;letter-spacing:.01em;box-shadow:0 8px 24px #0007}
 .simx .lbl.place{background:rgba(11,14,24,.78);color:#e7ebf3;backdrop-filter:blur(6px);border:1px solid var(--sx-line);font-weight:600}
 .simx .lbl.place::after{border-top-color:rgba(11,14,24,.78)}
@@ -1307,3 +1308,29 @@ html[data-big="1"] body{zoom:1.18}
 .simx-promo .simx-go{color:#fff;font-weight:700;margin-top:6px}
 @media(max-width:560px){.simx .chapters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.simx .chapters button{flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;white-space:normal;min-width:0}.simx .chapters small{display:none}.simx .chapters span{font-size:14px;line-height:1.2}}
 @media(max-width:360px){.simx .chapters button{padding:9px 9px}.simx .chapters span{font-size:12.5px}}
+
+/* 3D: cinematic effects switch, rendering features, closing tour recap */
+.simx-fx{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--sx-line);background:#ffffff0d;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.simx-fx i{flex:none;width:30px;height:18px;border-radius:99px;background:#ffffff33;position:relative;transition:background .2s}
+.simx-fx i::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s}
+.simx-fx[aria-checked="true"] i{background:#ff5a3c}.simx-fx[aria-checked="true"] i::after{transform:translateX(12px)}
+.simx-fx:focus-visible,.simx-tech button:focus-visible{outline:2px solid #ffb15c;outline-offset:2px}
+.simx-tech{margin-top:26px}
+.simx-tech p{margin:0 0 12px;font-size:13.5px;color:var(--sx-soft)}
+.simx-tech ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.simx-tech button{width:100%;height:100%;text-align:left;padding:13px 14px;border-radius:14px;border:1px solid var(--sx-line);background:linear-gradient(160deg,#ffffff12,#ffffff05);color:#fff;font:inherit;cursor:pointer;transition:border-color .2s,background .2s,transform .2s}
+.simx-tech button:hover{border-color:#ffffff55;transform:translateY(-1px)}
+.simx-tech button.on{border-color:#ff5a3c;background:linear-gradient(160deg,#ff5a3c2e,#ff5a3c0a);box-shadow:0 0 0 1px #ff5a3c66,0 10px 30px #ff5a3c22}
+.simx-tech b{display:block;font-size:14px;letter-spacing:-.01em}
+.simx-tech span{display:block;margin-top:3px;font-size:12.5px;line-height:1.35;color:var(--sx-soft)}
+@media(max-width:1000px){.simx-tech ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.simx-tech ul{grid-template-columns:repeat(2,minmax(0,1fr))}.simx .sim-acts{flex-wrap:wrap}.simx .sim-acts>*{flex:1;justify-content:center}}
+.simx-recap{max-width:960px;margin:34px auto 0;text-align:left;border-top:1px solid var(--sx-line);padding-top:26px}
+.simx-recap h3{margin:0 0 6px;font-size:18px;color:#fff;letter-spacing:-.01em}
+.simx-recap>p{margin:0 0 16px;font-size:14px;color:var(--sx-soft)}
+.simx-recap ol{margin:0;padding:0;list-style:none;counter-reset:rc;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px}
+.simx-recap li{counter-increment:rc;display:grid;grid-template-columns:30px 1fr;column-gap:10px;padding:10px 0;border-bottom:1px solid #ffffff12}
+.simx-recap li::before{content:counter(rc,decimal-leading-zero);grid-row:span 2;font-size:12px;font-weight:800;color:#ff9b85;padding-top:2px;font-variant-numeric:tabular-nums}
+.simx-recap b{font-size:14.5px;color:#fff}.simx-recap li.f b::after{content:"Rendering";margin-left:8px;padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#9ec5ff;border:1px solid #9ec5ff55;vertical-align:2px}
+.simx-recap span{font-size:13.5px;line-height:1.5;color:#c9cfdc}
+@media(max-width:760px){.simx-recap ol{grid-template-columns:1fr}}

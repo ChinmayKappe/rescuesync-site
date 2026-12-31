@@ -64,7 +64,7 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 - **Road routing** (Dijkstra) around closed roads and flooded bridges; teams drive along the streets.
 - **Traffic**: evening rush profile, jams reported by the control room, optional live speeds (TomTom).
 - **GPS tracking** from the responder screen on a phone.
-- **3D walk-throughs** of a hotel fire, an earthquake and a flood (three.js).
+- **3D walk-throughs** of a hotel fire, an earthquake and a flood (three.js): a procedural city on ridged fractal terrain, a particle simulation (embers, smoke, hose spray, dust, rain), screen-space reflections and an anamorphic lens, and a closing camera tour that revisits every incident, the hospital and each rendering feature.
 
 ### Reports from the public
 - **Real SMS** through an ordinary Android phone used as a gateway, or any Twilio-style SMS gateway; **WhatsApp** and **voice calls** (IVR with speech to text).
@@ -154,7 +154,7 @@ It is a plain static site, so any static host works:
 | `comms.js`, `lang.js`, `i18n.js` | Text-message reader and replies; Indian languages; page language switcher |
 | `data.js`, `citykit.js`, `cities/` | Sample scenarios and the nine real city maps |
 | `map.js`, `traffic.js` | Map drawing and time-of-day traffic |
-| `sim3d.js`, `vendor/three.min.js` | 3D walk-throughs |
+| `sim3d.js`, `sim-fx.js`, `vendor/three.min.js` | 3D walk-throughs; terrain, particles, reflections and lens effects |
 | `drill.js`, `drill-ui.js`, `drill-kid.js`, `india.js` | Practice drill, mock drill kit, map of India |
 | `report.js`, `provider.js` | Public Report page; ambulance and fire & rescue dashboards |
 | `race.js`, `study.js`, `study-core.js` | Race page and user study kit |

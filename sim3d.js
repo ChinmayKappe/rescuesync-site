@@ -275,11 +275,12 @@
       B.grid(this.clear, 9);
       const R = B.R;
       // river banks and river
-      B.box(240, .06, 12, B.mat(0x2f4a36), 0, .04, 0, false);
-      R.river = B.box(240, .2, 7, B.mat(0x3d6f8f, { roughness: .2, metalness: .1, transparent: true, opacity: .92 }), 0, .1, 0, false);
+      B.box(1100, .06, 12, B.mat(0x2f4a36), 0, .04, 0, false);
+      R.river = B.box(1100, .2, 7, B.mat(0x3d6f8f, { roughness: .2, metalness: .1, transparent: true, opacity: .92 }), 0, .1, 0, false);
       // flood water over the east bank, starting just under the ground
       R.flood = B.box(56, .2, 25, B.mat(0x3d6f8f, { roughness: .15, metalness: .1, transparent: true, opacity: .86 }), 20, -.3, 15.5, false);
       R.under = B.box(6, .2, 6, B.mat(0x3d6f8f, { roughness: .15, transparent: true, opacity: .86 }), -24, -.3, 5, false);
+      R.river.userData.ssr = .85; R.flood.userData.ssr = .9; R.under.userData.ssr = .9;
       // bridges where the roads cross the river; the low one at x = -8 goes under
       for (const x of B.gridXs.filter(x => x !== -8)) { B.box(4.2, .4, 8, B.mat(0x6a6670), x, 1.6, 0); B.box(.2, .6, 8, B.mat(0x8f877b), x - 2, 2.1, 0); B.box(.2, .6, 8, B.mat(0x8f877b), x + 2, 2.1, 0); }
       B.box(4.2, .3, 8, B.mat(0x6a6670), -8, .55, 0);
@@ -362,15 +363,20 @@
   $('rail').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { stopPlay(); scrollToS(+b.dataset.k + .02, true); } });
 
   let lastStep = -1;
+  const pad2 = n => String(n).padStart(2, '0');
+  function setHud(k) {
+    const h = S.hud[k];
+    $('hud').innerHTML = [['Time', h[0]], ['Open incidents', h[1]], ['People at risk', h[2], h[2] > 0], ['Injured', h[3], h[3] > 0], ['Teams free', `${h[4]}/${S.teams}`]]
+      .map(([l, v, hot]) => `<div class="${hot ? 'hot' : ''}"><span>${l}</span><b>${v}</b></div>`).join('');
+    rails.forEach((b, j) => { b.classList.toggle('on', j === k); b.classList.toggle('done', j < k); });
+  }
   function caption(s) {
+    if (ok && tour.mode === 'tour') return;          // the closing tour writes its own caption
     const k = Math.floor(s), [t, x] = S.steps[k];
     if (k !== lastStep) {
       lastStep = k;
-      $('scN').textContent = `${S.name} · Step ${String(k + 1).padStart(2, '0')} / ${String(N).padStart(2, '0')}`; $('scTitle').textContent = t; $('scText').textContent = x;
-      const h = S.hud[k];
-      $('hud').innerHTML = [['Time', h[0]], ['Open incidents', h[1]], ['People at risk', h[2], h[2] > 0], ['Injured', h[3], h[3] > 0], ['Teams free', `${h[4]}/${S.teams}`]]
-        .map(([l, v, hot]) => `<div class="${hot ? 'hot' : ''}"><span>${l}</span><b>${v}</b></div>`).join('');
-      rails.forEach((b, j) => { b.classList.toggle('on', j === k); b.classList.toggle('done', j < k); });
+      $('scN').textContent = `${S.name} · Step ${pad2(k + 1)} / ${pad2(N)}`; $('scTitle').textContent = t; $('scText').textContent = x;
+      setHud(k);
     }
     $('scBar').style.width = ((s + 1) / N * 100) + '%';
     $('cue').style.opacity = s < .05 ? 1 : 0;
@@ -410,8 +416,10 @@
   // =====================================================================================
   // 3D
   // =====================================================================================
-  let renderer, scene, camera, ok = false;
-  const B = { R: {} };
+  let renderer, scene, camera, ok = false, post = null, PS = null;
+  const B = { R: {}, glow: 1 };
+  const QS = location.search, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let fxOn = (() => { try { return localStorage.getItem('rs.fx') !== '0'; } catch (e) { return true; } })();
   function fail() { $('simFail').hidden = false; canvas.hidden = true; }
   function init() {
     if (ok) return;
@@ -421,12 +429,31 @@
     renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
-    camera = new THREE.PerspectiveCamera(42, 1, .1, 400);
+    camera = new THREE.PerspectiveCamera(42, 1, .5, 1400);
+    // cinematic effects (screen-space reflections and the anamorphic lens) need the effects module and WebGL 2 or a fallback
+    if (window.RSFX && !/simfx=off/.test(QS)) { try { post = RSFX.Post(THREE, renderer, { hdr: !/simfx=ldr/.test(QS) }); } catch (e) { post = null; } }
+    syncFxBtn();
     buildScene();
     new ResizeObserver(size).observe(stage); size();
     requestAnimationFrame(loop);
   }
-  function size() { if (!ok) return; const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 600 ? 58 : 42; camera.updateProjectionMatrix(); }
+  const bufSize = new (window.THREE ? THREE.Vector2 : Object)();
+  function size() {
+    if (!ok) return;
+    const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 600 ? 58 : 42; camera.updateProjectionMatrix();
+    renderer.getDrawingBufferSize(bufSize);
+    if (post) post.setSize(bufSize.x, bufSize.y);
+    if (PS) PS.setScale(bufSize.y, camera.fov);
+  }
+  const useFx = () => !!(post && fxOn);
+  function syncFxBtn() {
+    const b = $('simFx'); if (!b) return;
+    b.hidden = !post; b.setAttribute('aria-checked', String(useFx()));
+  }
+  $('simFx')?.addEventListener('click', () => {
+    fxOn = !fxOn; try { localStorage.setItem('rs.fx', fxOn ? '1' : '0'); } catch (e) {}
+    syncFxBtn(); if (ok) { const keep = smoothS; buildScene(); smoothS = keep; tour.cut = true; }
+  });
 
   function dispose() {
     if (!scene) return;
@@ -450,7 +477,14 @@
       g.fillStyle = glass ? (((i * 3 + j) % 4) ? glass : '#c9d6df') : on ? (((i + j) % 3) ? '#f6d68c' : '#fbe7b0') : '#1d1a26';
       g.fillRect(i * cw + cw * .2, j * rh + rh * .22, cw * .6, rh * .5);
     }
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (!glass && lit > 0) {          // the same windows, lit ones only, on black: the emissive map that makes them glow at night
+      const e = document.createElement('canvas'); e.width = 128; e.height = 256; const ge = e.getContext('2d');
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, 128, 256);
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) if (((i * 7 + j * 13) % 10) / 10 < lit) { ge.fillStyle = ((i + j) % 3) ? '#f6d68c' : '#fbe7b0'; ge.fillRect(i * cw + cw * .2, j * rh + rh * .22, cw * .6, rh * .5); }
+      const te = new THREE.CanvasTexture(e); te.encoding = THREE.sRGBEncoding; te.wrapS = te.wrapT = THREE.RepeatWrapping; t.glowTex = te;
+    }
+    return t;
   };
   B.sign = (text, w, h, p) => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 48; const g = c.getContext('2d');
@@ -467,7 +501,7 @@
     const trunk = B.mat(0x4a3a2c), leaf = B.mat(0x2f5a3a);
     for (const [x, z] of list) { B.box(.3, 1.2, .3, trunk, x, .6, z); const c = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), leaf); c.position.set(x, 1.9, z); c.castShadow = true; scene.add(c); B.occ(c); }
   };
-  B.lamps = list => { for (const [x, z] of list) { B.box(.12, 3, .12, B.mat(0x55525e), x, 1.5, z); const l = new THREE.Mesh(new THREE.SphereGeometry(.25, 8, 6), B.basic(0xffd98a)); l.position.set(x, 3.05, z); scene.add(l); } };
+  B.lamps = list => { for (const [x, z] of list) { B.box(.12, 3, .12, B.mat(0x55525e), x, 1.5, z); const l = new THREE.Mesh(new THREE.SphereGeometry(.25, 8, 6), B.basic(new THREE.Color(0xffd98a).multiplyScalar(B.glow > 1 ? 3.4 : 1))); l.position.set(x, 3.05, z); scene.add(l); } };
   B.person = k => {
     const cols = [0xf4ead8, 0xe8b98a, 0xc8d6f0, 0xf2c4c4, 0xd8e8c0, 0xf0d070], g = new THREE.Group(), m = B.mat(cols[k % cols.length]);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(.14, .17, .55, 8), m); body.position.y = .3; g.add(body);
@@ -629,13 +663,18 @@
   const matCache = {};
   function bMat(tex, rx, ry) {
     const k = tex.uuid + rx + 'x' + ry;
-    if (!matCache[k]) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry); matCache[k] = B.mat(0xffffff, { map: t, roughness: .9 }); }
+    if (!matCache[k]) {
+      const t = tex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry);
+      const o = { map: t, roughness: .9 };
+      if (B.night && tex.glowTex) { const e = tex.glowTex.clone(); e.needsUpdate = true; e.repeat.set(rx, ry); Object.assign(o, { emissive: 0xffffff, emissiveMap: e, emissiveIntensity: B.glow > 1 ? 1.25 : .55 }); }
+      matCache[k] = B.mat(0xffffff, o);
+    }
     return matCache[k];
   }
   function city(xs, zs, skip, seed, tall, day) {
     B.roads(xs, zs);
     const rand = seeded(seed), tex = day ? [B.windows(0, 4, 8, '#c9bfae', '#4f6577'), B.windows(0, 3, 6, '#a7a39c', '#41576a'), B.windows(0, 5, 10, '#d8cfc0', '#587083'), B.windows(0, 4, 6, '#b5a48c', '#46596b')] : [B.windows(.35), B.windows(.55, 3, 6, '#3f3a4a'), B.windows(.25, 5, 10, '#35323d'), B.windows(.45, 4, 6, '#4a4458')];
-    const parkM = B.mat(0x2d4a34), walkM = B.mat(0x3b3a44, { roughness: .95 });
+    const parkM = B.mat(0x2d4a34), walkM = B.mat(0x3b3a44, { roughness: .95 }), beacons = [];
     for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
       const x0 = xs[i - 1] + 1.8, x1 = xs[i] - 1.8, z0 = zs[j - 1] + 1.8, z1 = zs[j] - 1.8, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
       if (skip(cx, cz)) continue;
@@ -662,6 +701,7 @@
           box.setFromCenterAndSize(new THREE.Vector3(bx, h + th / 2, bz), new THREE.Vector3(tw, th, td));
         }
         for (let u = 0, n = 1 + Math.floor(rand() * 2); u < n; u++) put(ex, rand() < .3 ? 'tank' : 'unit', bx + (rand() - .5) * bw * .4, top.y + .5, bz + (rand() - .5) * bd * .4, .9, .7, .8);
+        if (top.y > 11) beacons.push([bx + bw * .4, top.y + .5, bz + bd * .4]);
         B.occ(body); if (!box.isEmpty()) body.userData.box.union(box.expandByScalar(.3));
       }
     }
@@ -684,6 +724,12 @@
       list.forEach((e, i) => { im.setMatrixAt(i, e.m); if (k === 'awn') im.setColorAt(i, awnCols[Math.floor(e.c * awnCols.length)]); e.mesh = im; e.i = i; });
       im.castShadow = k !== 'awn'; im.receiveShadow = true; im.frustumCulled = false; im.userData.noOcc = true; scene.add(im);
       list.length = 0;
+    }
+    // red aviation lights on the tall towers; they blink in the frame loop
+    if (beacons.length) {
+      const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.2, 8, 6), B.basic(new THREE.Color(0xff2a1a).multiplyScalar(B.glow > 1 ? 5 : 1)), beacons.length);
+      beacons.forEach((p, i) => bm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...p)));
+      bm.userData.noOcc = true; bm.userData.noGB = true; scene.add(bm); B.R.beacons = bm;
     }
   }
   const EXTRA = { shop: [], awn: [], cap: [], unit: [], tank: [], tierD: [], tierN: [] }, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -709,13 +755,14 @@
     const g = new THREE.Group(); g.position.set(...p);
     const cols = [0xff5a1f, 0xff8a2b, 0xffc94a]; g.userData.f = [];
     for (let k = 0; k < 7; k++) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(.35 + Math.random() * .3, 1.2 + Math.random(), 8), B.basic(cols[k % 3], { transparent: true, opacity: .9, depthWrite: false }));
+      const m = new THREE.Mesh(new THREE.ConeGeometry(.35 + Math.random() * .3, 1.2 + Math.random(), 8), B.basic(new THREE.Color(cols[k % 3]).multiplyScalar(B.glow > 1 ? 4.5 : 1), { transparent: true, opacity: .9, depthWrite: false }));
       m.position.set((Math.random() - .5) * size, .5, (Math.random() - .5) * size * .6); m.userData.ph = Math.random() * 6; g.add(m); g.userData.f.push(m);
     }
     const light = new THREE.PointLight(0xff7a2a, 0, 26, 1.6); light.position.y = 1.2; g.add(light); g.userData.light = light;
     scene.add(g); return g;
   }
   function puffs(p, n, color, opacity) {
+    if (PS) n = 0;                    // the particle simulation draws smoke and dust instead
     const out = [], m0 = new THREE.MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false });
     for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), m0.clone()); m.userData = { seed: Math.random(), base: p }; m.visible = false; scene.add(m); out.push(m); }
     return out;
@@ -755,20 +802,67 @@
   }
   function lbl(cls, text) { const el = document.createElement('div'); el.className = 'lbl ' + cls; if (text) el.textContent = text; $('simLabels').append(el); return el; }
 
+  // the procedural city goes on past the streets of the story: low-detail blocks climb the foothills, sitting on the terrain
+  function skyline(night, river) {
+    const H = B.terrain.userData.heightAt, rand = seeded(key.length * 977 + 5), list = [];
+    for (let x = -230; x <= 230; x += 6.5) for (let z = -220; z <= 220; z += 6.5) {
+      if (Math.abs(x) < 100 && Math.abs(z) < 90) continue;
+      if (river && Math.abs(z) < 14) continue;
+      const qx = Math.max(0, Math.abs(x) - 96), qz = Math.max(0, Math.abs(z) - 86), d = Math.hypot(qx, qz);
+      if (d > 110 || rand() > .82 * (1 - d / 125)) continue;
+      const jx = x + (rand() - .5) * 2, jz = z + (rand() - .5) * 2, h0 = H(jx, jz);
+      if (Math.abs(H(jx + 3, jz) - H(jx - 3, jz)) + Math.abs(H(jx, jz + 3) - H(jx, jz - 3)) > 5) continue;   // too steep to build on
+      const w = 3 + rand() * 2.5, dd = 3 + rand() * 2.5, h = (3 + rand() * rand() * 22) * (1 - d / 150);
+      list.push([jx, h0 + h / 2 - 1.2, jz, w, h + 2.4, dd, rand()]);
+    }
+    if (!list.length) return;
+    const tex = B.windows(night ? .42 : 0, 4, 8, night ? '#2c2936' : '#b5ad9f', night ? null : '#5a7184');
+    const o = { map: tex, roughness: .9 };
+    if (night && tex.glowTex) Object.assign(o, { emissive: 0xffffff, emissiveMap: tex.glowTex, emissiveIntensity: B.glow > 1 ? 1.3 : .6 });
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), B.mat(0xffffff, o), list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+    const tint = night ? [0x9a96a8, 0x8a8698, 0xaaa6b4] : [0xffffff, 0xe8e0d4, 0xd8d4cc, 0xf0e8dc];
+    list.forEach(([x, y, z, w, h, d, r], i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, d))); im.setColorAt(i, c.setHex(tint[Math.floor(r * tint.length)])); });
+    im.userData.noOcc = true; im.userData.ssr = 0; im.receiveShadow = false; scene.add(im);
+  }
   function buildScene() {
     dispose();
     scene = new THREE.Scene(); B.scene = scene; B.R = {}; OCC.length = 0; for (const k in matCache) delete matCache[k];
-    const night = key === 'hotel', day = key === 'quake';
-    const sky = night ? 0x141322 : day ? 0x9fb6c9 : 0x5d6a78;
-    scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 80, 190);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = night ? 1.25 : 1.1;
-    scene.add(new THREE.HemisphereLight(night ? 0x8a90c8 : day ? 0xdfe8ff : 0xaab4c4, night ? 0x2a2430 : 0x4a4238, night ? .55 : day ? .75 : .7));
-    const sun = new THREE.DirectionalLight(night ? 0xb8c4ff : day ? 0xfff0d8 : 0xc8d2e0, night ? .55 : day ? 1.05 : .55);
+    const night = key === 'hotel', day = key === 'quake', FXM = window.RSFX;
+    B.night = night; B.hdr = useFx() && post.hdr; B.glow = B.hdr ? 2 : 1;
+    B.exposure = night ? 1.25 : 1.1;
+    // HDR: draw linear light and let the lens pass tone-map; otherwise three tone-maps as it draws
+    renderer.toneMapping = B.hdr ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = B.exposure;
+    const SKY = night ? { top: 0x04050b, hor: 0x1b1a2e, glow: 0x6a3c44 } : day ? { top: 0x4d82b8, hor: 0xc2d2de, glow: 0xffe6c0 } : { top: 0x26313e, hor: 0x67737f, glow: 0x8d97a2 };
+    const sky = FXM ? SKY.hor : night ? 0x141322 : day ? 0x9fb6c9 : 0x5d6a78;
+    B.skyCol = new THREE.Color(sky); B.wet = night ? .6 : day ? .14 : .55;
+    // fog fades to the sky's horizon colour (as linear light, like the sky dome)
+    scene.background = new THREE.Color(sky); scene.fog = FXM ? new THREE.Fog(new THREE.Color(sky).convertSRGBToLinear(), day ? 180 : 140, day ? 950 : 640) : new THREE.Fog(sky, 80, 190);
+    if (FXM) B.skyCol = scene.fog.color.clone();
+    scene.add(new THREE.HemisphereLight(night ? 0x8a90c8 : day ? 0xdfe8ff : 0xaab4c4, night ? 0x2a2430 : 0x4a4238, night ? (FXM ? .36 : .55) : day ? .75 : .7));
+    const sun = new THREE.DirectionalLight(night ? 0xb8c4ff : day ? 0xfff0d8 : 0xc8d2e0, night ? (FXM ? .42 : .55) : day ? 1.05 : .55);
     sun.position.set(-30, 50, 25); sun.castShadow = true; sun.shadow.mapSize.set(innerWidth > 900 ? 2048 : 1024, innerWidth > 900 ? 2048 : 1024); sun.shadow.bias = -0.0004;
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 150 }); scene.add(sun);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 360), B.mat(night ? 0x23222b : day ? 0x8e8a80 : 0x4a4a50)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    const groundCol = night ? 0x23222b : day ? 0x8e8a80 : 0x4a4a50;
+    if (FXM) {
+      // a sky dome and ridged fractal mountains around the city; the flat middle of the terrain is the city's ground
+      scene.add(FXM.sky(THREE, SKY.top, SKY.hor, SKY.glow));
+      const pal = night ? { ground: groundCol, low: 0x1d2230, mid: 0x232a35, rock: 0x2c2f3a, crest: 0x4a5060 }
+        : day ? { ground: groundCol, low: 0x6f7a52, mid: 0x5d6b45, rock: 0x7a6f60, crest: 0xb8b2a6 }
+          : { ground: groundCol, low: 0x3d5a40, mid: 0x355238, rock: 0x4f5650, crest: 0x7d8580 };
+      B.terrain = FXM.terrain(THREE, { seed: key === 'hotel' ? 11 : key === 'quake' ? 23 : 37, palette: pal, valley: key === 'flood', height: day ? 70 : 82 });
+      scene.add(B.terrain);
+      PS = FXM.Particles(THREE, innerWidth < 700 ? 4000 : 7000);
+      PS.objects.forEach(o => scene.add(o)); PS.setGain(B.hdr ? 1.7 : 1);
+      if (night) Object.assign(PS.kinds.smoke, { c0: [.42, .32, .3], c1: [.14, .13, .16] });
+      else Object.assign(PS.kinds.smoke, { c0: [.32, .3, .34], c1: [.2, .19, .22] });
+      if (renderer.getDrawingBufferSize) { renderer.getDrawingBufferSize(bufSize); PS.setScale(bufSize.y, camera.fov); }
+    } else {
+      B.terrain = null; PS = null;
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 360), B.mat(groundCol)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    }
 
     S.build.call(S, B);
+    if (B.terrain) skyline(night, key === 'flood');
     // the story's own structures (school, office tower, bridges, houses) can fade out of the way too
     scene.updateMatrixWorld(true);
     const own = new Set(OCC), bb = new THREE.Box3(), sz = new THREE.Vector3(), mine = [];
@@ -778,7 +872,7 @@
     R.fires = S.fires.map(f => ({ g: mkFire(f.p, f.size), f, smoke: puffs(f.p, 16, 0x5d5868, .5) }));
     R.dust = (S.dust || []).map(d => ({ d, puffs: puffs(d.p, 16, d.col ?? 0xa89a88, d.op ?? .55) }));
     R.water = []; const wM = B.basic(0x9fd8ff, { transparent: true, opacity: .8 });
-    for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), wM); m.userData.seed = Math.random(); m.visible = false; scene.add(m); R.water.push(m); }
+    for (let k = 0; k < (PS ? 0 : 40); k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 4), wM); m.userData.seed = Math.random(); m.visible = false; scene.add(m); R.water.push(m); }
 
     // incidents: a column whose height shows the score, a glowing head and a pulsing ring
     R.inc = S.inc.map(c => {
@@ -803,7 +897,152 @@
       return { v, g, route, el: lbl('place', v.id), lens: cum(v.path), back: v.backPath ? [v.path[v.path.length - 1], ...v.backPath] : null };
     });
     B.veh.forEach(o => { if (o.back) o.backLens = cum(o.back); });
+    if (PS && S.water) PS.ground = (x, z) => (R.flood.visible && x > -8 && x < 48 && z > 3 && z < 28) ? R.flood.position.y + .1 : Math.abs(z) < 3.5 ? R.river.position.y + .1 : 0;
     smoothS = 0;
+    buildShots(); tour.mode = 'story'; tour.next = null; tour.cut = true;
+  }
+
+  // ---------- the closing camera tour ----------
+  // When the story reaches its last step, the camera revisits every incident, the hospital or camp and each
+  // rendering feature, one shot at a time, replaying the moment that mattered. Scrolling back up ends it.
+  const tour = { mode: 'story', i: 0, t: 0, fade: 0, next: null, cut: false, start: null };
+  let shots = [];
+  const SHOT = 5.4, UP = window.THREE ? new THREE.Vector3(0, 1, 0) : null;
+  function clearDir(tgt, dist, h, prefer) {
+    // the direction around a target with the fewest buildings between the camera and it, nearest the preferred one
+    const r = new THREE.Ray(), hp = new THREE.Vector3(), cam = new THREE.Vector3(); let best = prefer, bestN = 1e9;
+    for (let k = 0; k <= 16; k++) {
+      const a = prefer + Math.PI / 8 * Math.ceil(k / 2) * (k % 2 ? 1 : -1);
+      cam.set(tgt.x + Math.sin(a) * dist, tgt.y + h, tgt.z + Math.cos(a) * dist);
+      const len = cam.distanceTo(tgt); r.origin.copy(cam); r.direction.copy(tgt).sub(cam).normalize();
+      let n = 0;
+      for (const m of OCC) { const bx = m.userData.box; if (bx.containsPoint(tgt)) continue; if (bx.containsPoint(cam)) n += 3; else if (r.intersectBox(bx, hp) && cam.distanceTo(hp) < len - 1) n++; }
+      if (n < bestN) { bestN = n; best = a; } if (!n) break;
+    }
+    return new THREE.Vector3(tgt.x + Math.sin(best) * dist, tgt.y + h, tgt.z + Math.cos(best) * dist);
+  }
+  const awayAngle = p => Math.hypot(p[0], p[2]) < 2 ? .6 : Math.atan2(p[0], p[2]);
+  const FEAT = {
+    city: ['Procedural city', 'Every block, tower, setback, shopfront, awning and rooftop unit is generated from a seeded random grid, and the city carries on up into the hills. The same seed builds the same streets on every visit.'],
+    terrain: ['Ridged fractal terrain', 'The hills are ridged multifractal noise: six octaves of Perlin noise, each folded at zero into a sharp crest and weighted by the octave before it, so ridges stay sharp and valleys stay smooth.'],
+    particles: ['Particle simulation', 'Every ember, smoke puff, water droplet, dust cloud and raindrop is a particle with its own velocity and lifetime. Buoyancy, gravity, wind, drag and swirling turbulence move them every frame, and hose spray follows a ballistic arc.'],
+    ssr: ['Screen-space reflections', 'Wet streets and water mirror what is on screen. For each pixel a reflected ray is marched through the depth buffer until it meets the scene, and it fades out where the screen has nothing to show.'],
+    lens: ['Anamorphic lens', 'Bright lights stretch into horizontal blue streaks with a soft bloom, colour fringing towards the edges, film grain and letterbox bars: the look of a film camera with a squeezed lens.'],
+  };
+  function buildShots() {
+    const last = N - 1, hud = k => S.hud[Math.max(0, Math.min(last, Math.floor(k)))], out = [], feats = [];
+    const shot = o => Object.assign({ orbit: .32, dolly: .12, fx: {} }, o);
+    const fx = !!window.RSFX && !!PS, lensOn = useFx();
+    if (fx) {
+      out.push(shot({ feat: 'city', s: [last, last], tgt: new THREE.Vector3(0, 2, 0), pos: new THREE.Vector3(70, 72, 92), orbit: .6 }));
+      out.push(shot({ feat: 'terrain', s: [last, last], tgt: new THREE.Vector3(0, 24, -300), pos: new THREE.Vector3(-20, 34, 118), orbit: .1, dolly: .05 }));
+    }
+    // the busiest moment for fire, spray and dust, for the particle and reflection shots
+    let pk = 6.5, best = -1;
+    for (let x = 1; x < last; x += .1) {
+      const v = S.fires.reduce((a, f) => a + f.amt(x), 0) + (S.sprays || []).reduce((a, sp) => a + 1.5 * sp.on(x), 0) + (S.dust || []).reduce((a, d) => a + .5 * d.amt(x), 0);
+      if (v > best + 1e-6) { best = v; pk = x; }
+    }
+    if (best <= 0) pk = Math.min(last - .5, 7.5);    // no fire or dust (the flood): use the time the water is highest
+    const fires = S.fires.map(f => [f, f.amt(pk)]).sort((a, b) => b[1] - a[1]), hot = fires[0] && fires[0][1] > .1 ? fires[0][0].p : (S.inc[0] && S.inc[0].p);
+    if (fx && hot) {
+      const t = new THREE.Vector3(hot[0], hot[1] + 1.4, hot[2]);
+      feats.push(shot({ feat: 'particles', s: [pk - .1, pk + .1], tgt: t, pos: clearDir(t, 13, 4.5, awayAngle(hot) + .5) }));
+      if (lensOn) {
+        // look across open ground at the fire, from the side away from the engine spraying it
+        const g = new THREE.Vector3(hot[0], 2.2, hot[2]), sp = (S.sprays || [])[0], ve = sp && S.veh[sp.veh], ve2 = ve && ve.path[ve.path.length - 1];
+        const side = ve2 ? Math.atan2(ve2[0] - hot[0], ve2[1] - hot[2]) + Math.PI * .6 : awayAngle(hot) - .3;
+        feats.push(shot({ feat: 'ssr', s: [pk - .1, pk + .1], tgt: g, pos: clearDir(g, 28, 2.2, side), orbit: .18, fx: { ground: .95 } }));
+      }
+    }
+    if (lensOn && B.veh[0]) {
+      const o = B.veh[0], v = o.v, s0 = v.go[0] + .12, p0 = along(v.path, o.lens, ease(at(s0, v.go[0], v.go[1])));
+      feats.push(shot({ feat: 'lens', s: [s0, v.go[0] + .7], follow: 0, off: new THREE.Vector3(Math.sin(p0.h + .5) * 15, 4.5, Math.cos(p0.h + .5) * 15), orbit: .25, dolly: .1, fx: { streak: 1.6, bloom: .7 } }));
+    }
+    // every incident, most urgent first, at the moment it was being dealt with
+    const incs = S.inc.slice().sort((a, b) => b.score - a.score);
+    const details = incs.map(c => {
+      const rk = c.rank ?? S.rank, x = Math.max(c.from + .6, Math.min(c.done - .45, rk + 4.6)), gap = (S.gaps || []).find(g => g.id === c.id);
+      const t = new THREE.Vector3(c.p[0], c.p[1] + 1.4, c.p[2]);
+      const text = `Priority score ${c.score}${c.score2 ? `, raised to ${c.score2[1]} as it got worse` : ''}. `
+        + (gap ? `It was flagged as a gap (${gap.text.replace(/^Gap:\s*/i, '')}) until help arrived. ` : 'The nearest free team of the right kind was sent. ')
+        + `Resolved by ${hud(c.done)[0]}.`;
+      return shot({ s: [x - .2, x + .2], tgt: t, pos: clearDir(t, 15, 6, awayAngle(c.p)), title: `${c.id} · ${c.name}`, text });
+    });
+    // features woven between the incidents so the tour keeps changing pace
+    const mid = []; for (let i = 0; i < Math.max(details.length, feats.length); i++) { if (details[i]) mid.push(details[i]); if (feats[i]) mid.push(feats[i]); }
+    out.push(...mid);
+    for (const [name, p, a, b] of S.places) {
+      const t = new THREE.Vector3(...p), care = /hospital|trauma|clinic/i.test(name);
+      out.push(shot({ s: [a + .15, Math.max(a + .2, b - .15)], tgt: t, pos: clearDir(t, 20, 8, awayAngle(p)), title: name, text: care ? 'The injured are taken here, to the nearest hospital with free beds. Rescued and treated counts update for everyone as crews report from the scene.' : 'People brought out of danger are taken here, where they are counted, given first aid and kept safe until the water goes down.' }));
+    }
+    const fin = S.cam[last];
+    out.push(shot({ s: [last, last], tgt: new THREE.Vector3(...fin[1]), pos: new THREE.Vector3(...fin[0]), orbit: .7, dolly: .08, title: S.steps[last][0], text: S.steps[last][1] }));
+    for (const o of out) if (o.feat) { o.title = FEAT[o.feat][0]; o.text = FEAT[o.feat][1]; }
+    shots = out;
+    const list = $('simRecap');
+    if (list) list.innerHTML = shots.map(o => `<li${o.feat ? ' class="f"' : ''}><b>${o.title}</b><span>${o.text}</span></li>`).join('');
+    for (const b of document.querySelectorAll('[data-shot]')) b.hidden = !shots.some(o => o.feat === b.dataset.shot);
+  }
+  const V3 = () => (window.THREE ? new THREE.Vector3() : null), tp = V3(), tt = V3(), off = V3();
+  function shotPose(sh, u) {
+    if (sh.follow != null && B.veh[sh.follow]) { const g = B.veh[sh.follow].g.position; tt.set(g.x, g.y + 1.3, g.z); off.copy(sh.off); }
+    else { tt.copy(sh.tgt); off.copy(sh.pos).sub(sh.tgt); }
+    if (!reduced) off.applyAxisAngle(UP, (u - .5) * sh.orbit).multiplyScalar(1 + (.5 - u) * sh.dolly);
+    tp.copy(tt).add(off);
+  }
+  function tourCaption(i, u) {
+    const sh = shots[i];
+    if (lastStep !== 1000 + i) {
+      lastStep = 1000 + i;
+      $('scN').textContent = `${S.name} · Recap ${pad2(i + 1)} / ${pad2(shots.length)}`; $('scTitle').textContent = sh.title; $('scText').textContent = sh.text;
+      setHud(Math.max(0, Math.min(N - 1, Math.floor(sh.s[0]))));
+      for (const b of document.querySelectorAll('[data-shot]')) b.classList.toggle('on', b.dataset.shot === sh.feat);
+    }
+    $('scBar').style.width = ((i + u) / shots.length * 100) + '%';
+    $('cue').style.opacity = 0;
+  }
+  // features can be opened from the buttons above the story: jump to the end, then start the tour at that shot
+  document.querySelectorAll('[data-shot]').forEach(b => b.addEventListener('click', () => {
+    stopPlay(); tour.start = b.dataset.shot;
+    stage.scrollIntoView({ block: 'nearest' }); scrollToS(N - 1);
+  }));
+
+  // ---------- particles: what each story emits this frame ----------
+  let prevS = 0;
+  function emitParticles(s, dt) {
+    const R = B.R;
+    R.fires.forEach(({ g, f }, j) => {
+      const a = f.amt(s); if (a < .02) return;
+      const x = g.position.x, y = g.position.y, z = g.position.z, sz = f.size;
+      PS.rate('e' + j, 'ember', [x, y + .5, z], 26 * a * sz, dt, { spread: [sz * .45, .3, sz * .3], vel: [0, 2.4, 0], jitter: [1.1, 1.2, 1.1] });
+      PS.rate('s' + j, 'smoke', [x, y + 1.3 * a + .5, z], 4.5 * a * Math.sqrt(sz), dt, { spread: [sz * .35, .25, sz * .25], vel: [0, 1.5, 0], jitter: [.4, .3, .4], size: .55 + sz * .22 });
+      PS.rate('k' + j, 'spark', [x, y + .4, z], 5 * a, dt, { spread: [sz * .4, .2, sz * .3], vel: [0, 4.5, 0], jitter: [2.5, 2, 2.5] });
+    });
+    (S.dust || []).forEach((d, j) => {
+      const a = d.amt(s); if (a < .02) return;
+      const dark = d.col != null && d.col < 0x808080, sc = d.scale ?? 1, sp = (d.spread ?? 7) * .25;
+      PS.rate('d' + j, dark ? 'smoke' : 'dust', d.p, (dark ? 7 : 16) * a, dt, { spread: [sp, .4, sp], vel: [0, (d.rise ?? 6) * .35, 0], jitter: [1.2, .6, 1.2], size: dark ? .3 + sc : .7 + sc * .5 });
+    });
+    // falling debris when a building gives way
+    for (const [a1] of S.shake || []) if (prevS < a1 && s >= a1 && s - prevS < .5) (S.dust || []).forEach(d => PS.emit('debris', d.p, 50, { spread: [2, 1, 2], vel: [0, 4, 0], jitter: [5, 4, 5] }));
+    // hose spray on a ballistic arc from the engine to the fire, with mist where it lands
+    (S.sprays || []).forEach((sp, j) => {
+      const on = sp.on(s); if (on < .05) return;
+      const veh = B.veh[sp.veh], fire = R.fires[sp.fire].g;
+      const sx = veh.g.position.x, sy = 2.3, sz = veh.g.position.z - .5, ex = fire.position.x, ey = fire.position.y + .9, ez = fire.position.z + .3;
+      const T = .9 + Math.hypot(ex - sx, ez - sz) * .025;
+      PS.rate('w' + j, 'spray', [sx, sy, sz], 240 * on, dt, { vel: [(ex - sx) / T, (ey - sy) / T + 4.9 * T, (ez - sz) / T], jitter: [.22, .22, .22], spread: [.1, .1, .1] });
+      PS.rate('m' + j, 'mist', [ex, ey, ez], 14 * on, dt, { spread: [.8, .4, .8], vel: [0, .6, 0], jitter: [.8, .4, .8] });
+    });
+    // boats leave a wake
+    B.veh.forEach((o, j) => {
+      if (o.v.kind !== 'boat') return;
+      const p = o.g.position, lp = o.last || (o.last = p.clone()), v = p.distanceTo(lp) / Math.max(dt, 1e-3); lp.copy(p);
+      if (v > .5 && v < 80) PS.rate('b' + j, 'splash', [p.x - Math.sin(o.g.rotation.y) * 1.8, p.y + .1, p.z - Math.cos(o.g.rotation.y) * 1.8], 45, dt, { vel: [0, 1.6, 0], jitter: [1.2, .6, 1.2] });
+    });
+    if (S.water) { PS.rain.on = innerWidth < 700 ? .5 : 1; tmp.copy(ct).sub(cp).setY(0).setLength(22).add(cp); PS.rain.c = [tmp.x, 0, tmp.z]; }
+    prevS = s;
   }
 
   // ---------- frame ----------
@@ -820,17 +1059,47 @@
     if (forced != null) smoothS = forced;
     smoothS += (target - smoothS) * (1 - Math.exp(-dt * 7));
     if (Math.abs(target - smoothS) < .0005) smoothS = target;
-    const s = smoothS, time = t / 1000, R = B.R;
-    caption(target);
+    const time = t / 1000, R = B.R;
+    adapt(dt, t);
+
+    // story or closing tour; every change of view dips to black for a moment, like a cut in a film
+    const startAt = tour.start ? shots.findIndex(o => o.feat === tour.start) : -1;
+    const want = (target >= N - 1 - 1e-4 && !playing) || startAt >= 0 ? 'tour' : 'story';
+    if (DBG && window.__simTour != null) { tour.mode = 'tour'; tour.i = window.__simTour; tour.t = window.__simTourT ?? 2; tour.next = null; tour.fade = 0; }
+    else if (!tour.next && shots.length) {
+      if (want !== tour.mode) tour.next = { mode: want, i: Math.max(0, startAt) };
+      else if (startAt >= 0 && startAt !== tour.i) tour.next = { mode: 'tour', i: startAt };
+      else if (tour.mode === 'tour' && tour.t > SHOT) tour.next = { mode: 'tour', i: (tour.i + 1) % shots.length };
+      else if (startAt >= 0) tour.start = null;
+    }
+    if (tour.next) {
+      tour.fade = Math.min(1, tour.fade + dt / .38);
+      if (tour.fade >= 1) { Object.assign(tour, { mode: tour.next.mode, i: tour.next.i, t: 0, next: null, cut: true }); tour.start = null; lastStep = -1; $('stage').querySelector('.scard3').setAttribute('aria-live', tour.mode === 'tour' ? 'off' : 'polite'); if (tour.mode === 'story') for (const b of document.querySelectorAll('[data-shot]')) b.classList.remove('on'); }
+    } else tour.fade = Math.max(0, tour.fade - dt / .6);
+    $('simFade').style.opacity = ease(tour.fade);
+    const inTour = tour.mode === 'tour' && shots[tour.i];
+    let s = smoothS, fxs = {};
+    if (inTour) {
+      tour.t += dt;
+      const sh = shots[tour.i], u = clamp(tour.t / SHOT);
+      s = sh.s[0] + (sh.s[1] - sh.s[0]) * u; fxs = sh.fx;
+      tourCaption(tour.i, u);
+    } else caption(target);
 
     S.update.call(S, B, s, time);
 
-    // camera: hold each step's view, move to the next one in the last part of the step
-    const k = Math.floor(s), f = ease(at(s - k, .62, 1)), a = S.cam[k], b = S.cam[Math.min(N - 1, k + 1)];
-    cp.set(...a[0]).lerp(tmp.set(...b[0]), f); ct.set(...a[1]).lerp(tmp.set(...b[1]), f);
-    cp.x += Math.sin(time * .15) * .8; cp.y += Math.sin(time * .2) * .3;
-    for (const [a1, b1, amp] of S.shake || []) if (s > a1 && s < b1) { const e = amp * (1 - at(s, a1, b1)); cp.x += Math.sin(time * 41) * e; cp.y += Math.sin(time * 37) * e * .6; ct.x += Math.sin(time * 53) * e * .5; }
+    if (inTour) { shotPose(shots[tour.i], clamp(tour.t / SHOT)); cp.copy(tp); ct.copy(tt); }
+    else {
+      // camera: hold each step's view, move to the next one in the last part of the step
+      const k = Math.floor(s), f = ease(at(s - k, .62, 1)), a = S.cam[k], b = S.cam[Math.min(N - 1, k + 1)];
+      cp.set(...a[0]).lerp(tmp.set(...b[0]), f); ct.set(...a[1]).lerp(tmp.set(...b[1]), f);
+      // the first view flies in from high above the city, with the mountains behind it
+      if (k === 0 && B.terrain) { const g = 1 - ease(at(s, 0, .55)), a0 = S.cam[0][0]; if (g > 0) { cp.lerp(tmp.set(a0[0] * 3.2, a0[1] * 2.4 + 24, a0[2] * 3.2), g); ct.lerp(tmp.set(0, 9, 0), g); } }
+      cp.x += Math.sin(time * .15) * .8; cp.y += Math.sin(time * .2) * .3;
+      for (const [a1, b1, amp] of S.shake || []) if (s > a1 && s < b1) { const e = amp * (1 - at(s, a1, b1)); cp.x += Math.sin(time * 41) * e; cp.y += Math.sin(time * 37) * e * .6; ct.x += Math.sin(time * 53) * e * .5; }
+    }
     camera.position.copy(cp); camera.lookAt(ct);
+    if (R.beacons) R.beacons.visible = (time % 1.6) < .28;
 
     // fires and smoke
     R.fires.forEach(({ g, f, smoke }) => {
@@ -849,8 +1118,8 @@
       const y = v.kind === 'boat' ? (R.level ?? .1) + .05 + Math.sin(time * 2 + n) * .06 : 0;
       o.g.position.set(p.x, y, p.z); o.g.rotation.y = p.h;
       const flash = s > v.go[0] - .3 && s < N - 1 ? (Math.floor(time * 4 + n) % 2) : -1;
-      o.g.userData.lights[0].material.color.setHex(flash === 0 ? 0xff3b30 : 0x441410);
-      o.g.userData.lights[1].material.color.setHex(flash === 1 ? 0x3b8bff : 0x10203f);
+      o.g.userData.lights[0].material.color.setHex(flash === 0 ? 0xff3b30 : 0x441410).multiplyScalar(flash === 0 ? (B.glow > 1 ? 6 : 1) : 1);
+      o.g.userData.lights[1].material.color.setHex(flash === 1 ? 0x3b8bff : 0x10203f).multiplyScalar(flash === 1 ? (B.glow > 1 ? 6 : 1) : 1);
       o.g.userData.glow.intensity = flash === -1 ? 0 : 1.2; o.g.userData.glow.color.setHex(flash ? 0x3b8bff : 0xff3b30);
       o.route.visible = s > v.go[0] - .45 && s < v.go[1] + .25;
       o.route.position.y = v.kind === 'boat' ? (R.level ?? .1) + .08 : 0;
@@ -867,7 +1136,7 @@
       o.g.position.y = y0;
       o.col.scale.y = hgt; o.col.position.y = hgt / 2; o.head.position.y = hgt + .3 + Math.sin(time * 3 + c.p[0]) * .12;
       const col = done ? 0x2f8a5a : ranked > .02 ? (score >= 60 ? 0xe8432a : score >= 38 ? 0xf0a020 : 0x9a938b) : 0xffffff;
-      o.head.material.color.setHex(col); o.col.material.color.setHex(col); o.ring.material.color.setHex(col);
+      o.head.material.color.setHex(col).multiplyScalar(B.glow > 1 ? 1.7 : 1); o.col.material.color.setHex(col); o.ring.material.color.setHex(col).multiplyScalar(B.glow > 1 ? 1.4 : 1);
       const pulse = (time * .9 + c.p[0]) % 1; o.ring.scale.setScalar(1 + pulse * 2.5); o.ring.material.opacity = done ? 0 : (1 - pulse) * .8;
       const merged = S.dup && c.id === S.dup.to && s > S.dup.at + .6;
       const gap = (S.gaps || []).find(g => g.id === c.id && s > g.a && s < g.b);
@@ -894,8 +1163,36 @@
       m.position.set(sx + (ex - sx) * u, 2.2 + (ey - 2.2) * u + Math.sin(u * Math.PI) * 3, sz + (ez - sz) * u);
     });
 
+    // particles: after a cut the simulation is warmed up so smoke and embers are already in the air
+    if (PS) {
+      if (tour.cut) { PS.clear(); prevS = s; for (let i = 0; i < 36; i++) { emitParticles(s, 1 / 24); PS.update(1 / 24, time - (36 - i) / 24); } }
+      emitParticles(s, dt); PS.update(dt, time);
+    }
+    tour.cut = false;
+
     fadeOccluders(dt);
-    renderer.render(scene, camera);
+    if (useFx()) {
+      const asp = camera.aspect, wide = asp > 1.25 ? Math.max(0, (1 - asp / 2.39) / 2) : 0;
+      post.render(scene, camera, {
+        time, exposure: B.exposure, sky: B.skyCol, ground: fxs.ground ?? B.wet,
+        streak: (fxs.streak ?? 1) * (B.night ? 1 : .55), bloom: fxs.bloom ?? .5, grain: reduced ? 0 : .028,
+        bars: wide * (inTour ? .9 : .5),
+      });
+    } else renderer.render(scene, camera);
+  }
+  // keep it smooth on slower devices: drop reflections, then resolution, then the lens if frames take too long
+  let perf = { ema: 16, from: 0, step: 0 };
+  function adapt(dt, t) {
+    if (!post || !fxOn || perf.step > 2) return;
+    perf.ema += (dt * 1000 - perf.ema) * .05;
+    if (!perf.from) perf.from = t;
+    if (t - perf.from < 3000) return;
+    if (perf.ema > 45) {
+      perf.step++; perf.from = t;
+      if (perf.step === 1) post.ssr = false;
+      else if (perf.step === 2) { renderer.setPixelRatio(1); size(); }
+      else post.lens = false;
+    } else perf.from = t;
   }
   // fade any building or tree that sits between the camera and the step's focus or a visible incident
   const ray = new THREE.Ray(), hit = v3(), aims = [];

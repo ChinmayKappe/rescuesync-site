@@ -463,7 +463,7 @@
           <button type="button" data-story="quake" aria-pressed="false"><b>02</b><span>Earthquake<small>Day · many sites at once</small></span></button>
           <button type="button" data-story="flood" aria-pressed="false"><b>03</b><span>Flood<small>Monsoon · boats and roads</small></span></button>
         </div>
-        <div class="sim-acts"><button type="button" class="primary simx-play" id="simPlay">Play</button></div>
+        <div class="sim-acts"><button type="button" class="primary simx-play" id="simPlay">Play</button><button type="button" class="simx-fx" id="simFx" role="switch" aria-checked="true" hidden><i aria-hidden="true"></i>Cinematic effects</button></div>
       </div>
       <ul class="simx-facts" aria-label="What the simulation shows">
         <li><b>Every report</b><span>on one live map</span></li>
@@ -471,12 +471,23 @@
         <li><b>The right team</b><span>on the quickest route</span></li>
         <li><b>Gaps</b><span>flagged before they cost lives</span></li>
       </ul>
+      <div class="simx-tech">
+        <p>Rendered live in your browser with WebGL. Pick a feature to jump to it in the closing camera tour.</p>
+        <ul aria-label="Rendering features">
+          <li><button type="button" data-shot="city"><b>Procedural city</b><span>Seeded streets, towers and rooftops</span></button></li>
+          <li><button type="button" data-shot="terrain"><b>Ridged fractal terrain</b><span>Multifractal hills around the city</span></button></li>
+          <li><button type="button" data-shot="particles"><b>Particle simulation</b><span>Embers, smoke, spray, dust and rain</span></button></li>
+          <li><button type="button" data-shot="ssr"><b>Screen-space reflections</b><span>Wet streets and water mirror the scene</span></button></li>
+          <li><button type="button" data-shot="lens"><b>Anamorphic lens</b><span>Streaks, bloom, fringing and grain</span></button></li>
+        </ul>
+      </div>
     </div>
   </div>
   <div class="story" id="story">
     <div class="stage" id="stage">
       <canvas id="simCanvas" aria-label="3D model of the hotel fire and the rescue"></canvas>
       <div class="sim-labels" id="simLabels"></div>
+      <div class="sim-fade" id="simFade" aria-hidden="true"></div>
       <div class="hud" id="hud"></div>
       <div class="scard3" aria-live="polite">
         <p class="sc-n" id="scN">Step 1</p>
@@ -499,6 +510,11 @@
         <a class="btn" href="#drill" data-for="public">Practise in the mock drill</a>
         <a class="btn primary" href="#command">Try it live in the command centre</a>
         <button type="button" class="btn ghost" id="simReplay">↺ Replay from the start</button>
+      </div>
+      <div class="simx-recap">
+        <h3>What the closing camera tour covers</h3>
+        <p>At the last step the camera revisits each of these in turn, replaying the moment that mattered. Scroll up to leave the tour.</p>
+        <ol id="simRecap"></ol>
       </div>
       <p class="simx-note">An illustration of the scenarios. People, places and numbers are simulated sample data.</p>
     </div>
@@ -1042,6 +1058,7 @@
 <script src="map.js"></script>
 <script src="proof.js"></script>
 <script src="vendor/three.min.js"></script>
+<script src="sim-fx.js"></script>
 <script src="sim3d.js"></script>
 <script src="results.js"></script>
 <script src="app.js"></script>

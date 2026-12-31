@@ -922,12 +922,13 @@
     return new THREE.Vector3(tgt.x + Math.sin(best) * dist, tgt.y + h, tgt.z + Math.cos(best) * dist);
   }
   const awayAngle = p => Math.hypot(p[0], p[2]) < 2 ? .6 : Math.atan2(p[0], p[2]);
+  // scene shots woven into the closing tour, captioned as part of the story
   const FEAT = {
-    city: ['Procedural city', 'Every block, tower, setback, shopfront, awning and rooftop unit is generated from a seeded random grid, and the city carries on up into the hills. The same seed builds the same streets on every visit.'],
-    terrain: ['Ridged fractal terrain', 'The hills are ridged multifractal noise: six octaves of Perlin noise, each folded at zero into a sharp crest and weighted by the octave before it, so ridges stay sharp and valleys stay smooth.'],
-    particles: ['Particle simulation', 'Every ember, smoke puff, water droplet, dust cloud and raindrop is a particle with its own velocity and lifetime. Buoyancy, gravity, wind, drag and swirling turbulence move them every frame, and hose spray follows a ballistic arc.'],
-    ssr: ['Screen-space reflections', 'Wet streets and water mirror what is on screen. For each pixel a reflected ray is marched through the depth buffer until it meets the scene, and it fades out where the screen has nothing to show.'],
-    lens: ['Anamorphic lens', 'Bright lights stretch into horizontal blue streaks with a soft bloom, colour fringing towards the edges, film grain and letterbox bars: the look of a film camera with a squeezed lens.'],
+    city: ['The whole city', 'Every street, tower and rooftop in the area, now quiet again.'],
+    terrain: ['Beyond the city', 'The hills around the city. Reports from the wider area land on the same shared map.'],
+    particles: () => S.water ? ['In the rising water', 'Rain and flood water at their worst, just after the dam release upstream.'] : ['At the heart of the fire', 'Flames, smoke and hose spray at the worst moment, when almost every team was already at work.'],
+    ssr: () => S.water ? ['At water level', 'The flooded streets as the boat crews saw them.'] : ['From street level', 'The scene from the street, as the crews on the ground saw it.'],
+    lens: ['Lights and sirens', 'The first team leaves for the highest-priority incident.'],
   };
   function buildShots() {
     const last = N - 1, hud = k => S.hud[Math.max(0, Math.min(last, Math.floor(k)))], out = [], feats = [];
@@ -978,10 +979,10 @@
     }
     const fin = S.cam[last];
     out.push(shot({ s: [last, last], tgt: new THREE.Vector3(...fin[1]), pos: new THREE.Vector3(...fin[0]), orbit: .7, dolly: .08, title: S.steps[last][0], text: S.steps[last][1] }));
-    for (const o of out) if (o.feat) { o.title = FEAT[o.feat][0]; o.text = FEAT[o.feat][1]; }
+    for (const o of out) if (o.feat) { const f = typeof FEAT[o.feat] === 'function' ? FEAT[o.feat]() : FEAT[o.feat]; o.title = f[0]; o.text = f[1]; }
     shots = out;
     const list = $('simRecap');
-    if (list) list.innerHTML = shots.map(o => `<li${o.feat ? ' class="f"' : ''}><b>${o.title}</b><span>${o.text}</span></li>`).join('');
+    if (list) list.innerHTML = shots.filter(o => !o.feat).map(o => `<li><b>${o.title}</b><span>${o.text}</span></li>`).join('');
     for (const b of document.querySelectorAll('[data-shot]')) b.hidden = !shots.some(o => o.feat === b.dataset.shot);
   }
   const V3 = () => (window.THREE ? new THREE.Vector3() : null), tp = V3(), tt = V3(), off = V3();

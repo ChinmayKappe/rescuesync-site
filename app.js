@@ -42,8 +42,8 @@ const PG = Object.fromEntries(PAGES.map(p => [p.id, p]));
 // demo accounts: each sees only the pages for its job. The public reports emergencies and practises;
 // the control room runs the operation; ambulance and fire & rescue services get alerts, jobs and their own teams
 const ACCOUNTS = {
-  public: { name: 'Public user', icon: '🙋', who: 'Anyone who sees an emergency', does: 'Report an emergency, see what to do while help comes, practise in the mock drill',
-    top: ['home', 'report', 'drill', 'world', 'about'], groups: [] },
+  public: { name: 'Public user', icon: '🙋', who: 'Anyone who sees an emergency', does: 'Report an emergency, see what to do while help comes, practise in the mock drill, watch a rescue in 3D',
+    top: ['home', 'report', 'drill', 'sim', 'world', 'about'], groups: [] },
   control: { name: 'Control room', icon: '🖥️', who: 'Emergency coordinators', does: 'See every emergency, approve dispatches, run scenarios and drills',
     top: ['home'], groups: [
       { id: 'live', name: 'Live operations', pages: ['command', 'world', 'messages', 'incidents', 'teams', 'activity'] },
@@ -115,7 +115,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); clos
 
 // ---------- theme ----------
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-function syncThemeBtn() { $('themeBtn').setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode'); document.documentElement.dataset.theme = isDark() ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#16141f' : '#fbf9f5'; }
+function syncThemeBtn() { $('themeBtn').setAttribute('aria-checked', String(isDark())); document.documentElement.dataset.theme = isDark() ? 'dark' : 'light'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#16141f' : '#fbf9f5'; }
 $('themeBtn').addEventListener('click', () => {
   const t = isDark() ? 'light' : 'dark';
   document.documentElement.dataset.theme = t;
@@ -124,7 +124,7 @@ $('themeBtn').addEventListener('click', () => {
 });
 syncThemeBtn();
 // larger text for anyone reading at a distance or on a projector
-const syncBig = () => $('bigBtn').setAttribute('aria-pressed', String(document.documentElement.dataset.big === '1'));
+const syncBig = () => { const on = String(document.documentElement.dataset.big === '1'); $('bigBtn').setAttribute('aria-pressed', on); $('bigBtn').setAttribute('aria-checked', on); };
 $('bigBtn').addEventListener('click', () => {
   const on = document.documentElement.dataset.big !== '1';
   if (on) document.documentElement.dataset.big = '1'; else delete document.documentElement.dataset.big;
@@ -132,6 +132,27 @@ $('bigBtn').addEventListener('click', () => {
   syncBig(); if (V) render();
 });
 syncBig();
+// the display panel (theme, text size, language) stays out of the way behind one button
+function openDisp() { $('dispPop').hidden = false; $('dispBtn').setAttribute('aria-expanded', 'true'); }
+function closeDisp() { if ($('dispPop').hidden) return; $('dispPop').hidden = true; $('dispBtn').setAttribute('aria-expanded', 'false'); }
+$('dispBtn').addEventListener('click', e => { e.stopPropagation(); $('dispPop').hidden ? openDisp() : closeDisp(); });
+document.addEventListener('click', e => { if (!e.target.closest('.disp')) closeDisp(); });
+addEventListener('hashchange', closeDisp);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dispPop').hidden) { closeDisp(); $('dispBtn').focus(); } });
+// on phones the header slides away while you scroll down and comes back as soon as you scroll up
+{
+  let lastY = scrollY, ticking = false;
+  const small = matchMedia('(max-width: 900px)');
+  addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      const y = scrollY, d = y - lastY, top = $('top');
+      const keep = !small.matches || view === 'sim' || view === 'command' || !$('dispPop').hidden || !$('drawer').hidden || y < 80;
+      if (keep) top.classList.remove('hide'); else if (d > 6) { top.classList.add('hide'); closeDD?.(); } else if (d < -6) top.classList.remove('hide');
+      lastY = y; ticking = false;
+    });
+  }, { passive: true });
+}
 
 // ---------- toasts ----------
 function toast(msg, opt = {}) {

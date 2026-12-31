@@ -131,7 +131,7 @@
   }
   function start() {
     const big = document.getElementById('bigBtn'), mode = document.getElementById('mode');
-    if (!document.querySelector('select.langsel')) { if (big) big.parentNode.insertBefore(picker(), big); else if (mode) mode.after(picker()); }
+    if (!document.querySelector('select.langsel')) { const slot = document.getElementById('langSlot'); if (slot) slot.append(picker()); else if (big) big.parentNode.insertBefore(picker(), big); else if (mode) mode.after(picker()); }
     const dr = document.getElementById('drawer'); if (dr && !dr.querySelector('select.langsel')) { const l = document.createElement('label'); l.className = 'drawer-lang'; l.textContent = 'Language / भाषा '; l.append(picker()); dr.insertBefore(l, dr.children[1] || null); }
     let busy = false;
     new MutationObserver(ms => {

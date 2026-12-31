@@ -366,7 +366,7 @@
     const k = Math.floor(s), [t, x] = S.steps[k];
     if (k !== lastStep) {
       lastStep = k;
-      $('scN').textContent = `${S.name} · step ${k + 1} of ${N}`; $('scTitle').textContent = t; $('scText').textContent = x;
+      $('scN').textContent = `${S.name} · Step ${String(k + 1).padStart(2, '0')} / ${String(N).padStart(2, '0')}`; $('scTitle').textContent = t; $('scText').textContent = x;
       const h = S.hud[k];
       $('hud').innerHTML = [['Time', h[0]], ['Open incidents', h[1]], ['People at risk', h[2], h[2] > 0], ['Injured', h[3], h[3] > 0], ['Teams free', `${h[4]}/${S.teams}`]]
         .map(([l, v, hot]) => `<div class="${hot ? 'hot' : ''}"><span>${l}</span><b>${v}</b></div>`).join('');
@@ -761,10 +761,10 @@
     const night = key === 'hotel', day = key === 'quake';
     const sky = night ? 0x141322 : day ? 0x9fb6c9 : 0x5d6a78;
     scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 80, 190);
-    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = night ? 1.25 : 1.1;
     scene.add(new THREE.HemisphereLight(night ? 0x8a90c8 : day ? 0xdfe8ff : 0xaab4c4, night ? 0x2a2430 : 0x4a4238, night ? .55 : day ? .75 : .7));
     const sun = new THREE.DirectionalLight(night ? 0xb8c4ff : day ? 0xfff0d8 : 0xc8d2e0, night ? .55 : day ? 1.05 : .55);
-    sun.position.set(-30, 50, 25); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    sun.position.set(-30, 50, 25); sun.castShadow = true; sun.shadow.mapSize.set(innerWidth > 900 ? 2048 : 1024, innerWidth > 900 ? 2048 : 1024); sun.shadow.bias = -0.0004;
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 150 }); scene.add(sun);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 360), B.mat(night ? 0x23222b : day ? 0x8e8a80 : 0x4a4a50)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 

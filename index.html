@@ -31,10 +31,19 @@
       <span class="cs-clock" id="chipClock">--:--</span>
       <span class="cs-open" id="chipOpen"></span>
     </button>
-    <button class="icon-btn txt-btn" id="bigBtn" type="button" aria-pressed="false" title="Larger text">A<span>A</span></button>
-    <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch to dark mode" title="Light or dark">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
-    </button>
+    <div class="disp">
+      <button class="icon-btn" id="dispBtn" type="button" aria-expanded="false" aria-controls="dispPop" aria-haspopup="dialog" title="Display: theme, text size, language" aria-label="Display settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+      <div class="disp-pop" id="dispPop" role="dialog" aria-label="Display settings" hidden>
+        <p class="dp-h">Display</p>
+        <div class="dp-row"><span class="dp-l"><b>Dark mode</b><small id="themeNote">Easier on the eyes at night</small></span>
+          <button class="dp-sw" id="themeBtn" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><i></i></button></div>
+        <div class="dp-row"><span class="dp-l"><b>Larger text</b><small>For phones, projectors and reading at a distance</small></span>
+          <button class="dp-sw" id="bigBtn" type="button" role="switch" aria-checked="false" aria-pressed="false" aria-label="Larger text"><i></i></button></div>
+        <div class="dp-row dp-lang"><span class="dp-l"><b>Language</b><small>भाषा</small></span><span id="langSlot"></span></div>
+      </div>
+    </div>
     <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Menu">
       <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
     </button>
@@ -155,6 +164,16 @@
         <article><h3><span aria-hidden="true">🚗</span> Accident or bleeding</h3><ul><li>Press firmly on the wound with a clean cloth and keep pressing.</li><li>Don't move anyone who may have a neck or back injury.</li><li>Switch on hazard lights and keep people off the road.</li></ul></article>
         <article><h3><span aria-hidden="true">💨</span> Gas leak</h3><ul><li>Don't switch anything electric on or off, and no flames.</li><li>Open doors and windows and turn off the cylinder.</li><li>Leave, and call from outside.</li></ul></article>
       </div>
+    </div>
+  </div>
+  <div class="band">
+    <div class="wrap">
+      <a class="simx-promo" href="#sim" data-for="public">
+        <span class="simx-eye"><span class="simx-live" aria-hidden="true"></span>Interactive 3D simulation</span>
+        <b>Watch a rescue unfold in 3D</b>
+        <span>A hotel fire at 2 AM, an earthquake and a flood: see every call, every team and every decision, step by step.</span>
+        <span class="simx-go">Open the 3D simulation →</span>
+      </a>
     </div>
   </div>
   <div class="band tint">
@@ -432,19 +451,26 @@
 </section>
 
 <!-- ================= 3D SIMULATION ================= -->
-<section data-view="sim" id="view-sim" hidden>
-  <div class="wrap page sim-head">
-    <div class="ph">
-      <div>
-        <h1 id="simTitle">What happens, step by step</h1>
-        <p class="sec-lede" id="simLede">A 3D walk-through of each scenario. Scroll down to move through each step, scroll up to rewind, or press Play.</p>
+<section data-view="sim" id="view-sim" class="simx" hidden>
+  <div class="simx-hero">
+    <div class="wrap sim-head">
+      <p class="simx-eye"><span class="simx-live" aria-hidden="true"></span>Interactive 3D simulation</p>
+      <h1 id="simTitle">What happens, step by step</h1>
+      <p class="sec-lede" id="simLede">A 3D walk-through of each scenario. Scroll down to move through each step, scroll up to rewind, or press Play.</p>
+      <div class="simx-ctl">
+        <div class="chapters" id="simChapters" role="group" aria-label="Choose a scenario">
+          <button type="button" data-story="hotel" aria-pressed="true"><b>01</b><span>Hotel fire<small>Night · 13 steps</small></span></button>
+          <button type="button" data-story="quake" aria-pressed="false"><b>02</b><span>Earthquake<small>Day · many sites at once</small></span></button>
+          <button type="button" data-story="flood" aria-pressed="false"><b>03</b><span>Flood<small>Monsoon · boats and roads</small></span></button>
+        </div>
+        <div class="sim-acts"><button type="button" class="primary simx-play" id="simPlay">Play</button></div>
       </div>
-      <div class="sim-acts"><button type="button" class="primary" id="simPlay">Play</button></div>
-    </div>
-    <div class="chapters" id="simChapters" role="group" aria-label="Choose a scenario">
-      <button type="button" data-story="hotel" aria-pressed="true"><b>1</b> Hotel fire</button>
-      <button type="button" data-story="quake" aria-pressed="false"><b>2</b> Earthquake</button>
-      <button type="button" data-story="flood" aria-pressed="false"><b>3</b> Flood</button>
+      <ul class="simx-facts" aria-label="What the simulation shows">
+        <li><b>Every report</b><span>on one live map</span></li>
+        <li><b>Every incident</b><span>ranked by priority</span></li>
+        <li><b>The right team</b><span>on the quickest route</span></li>
+        <li><b>Gaps</b><span>flagged before they cost lives</span></li>
+      </ul>
     </div>
   </div>
   <div class="story" id="story">
@@ -459,15 +485,23 @@
         <div class="sc-prog"><i id="scBar"></i></div>
       </div>
       <ol class="rail" id="rail" aria-label="Jump to a step"></ol>
-      <p class="cue" id="cue">Scroll to start ↓</p>
+      <p class="cue" id="cue"><span class="cue-m" aria-hidden="true"><i></i></span>Scroll to explore</p>
       <div class="sim-fail" id="simFail" hidden><p>The 3D view needs WebGL, which this browser has turned off. The step captions still work as you scroll.</p></div>
     </div>
   </div>
-  <div class="wrap story-end">
-    <p>That's the whole story: every report on one map, every incident ranked, the right team sent on the most valuable trip, and gaps flagged before they cost lives.</p>
-    <button type="button" id="simReplay">Replay from the start</button>
-    <a class="btn primary" href="#command">Try it live in the command centre</a>
-    <p class="muted">An illustration of the scenarios. People, places and numbers are simulated sample data.</p>
+  <div class="simx-end">
+    <div class="wrap">
+      <p class="simx-eye">The whole story</p>
+      <h2>Every report on one map. Every incident ranked. The right team sent first.</h2>
+      <p class="sec-lede">RescueSync keeps one shared picture for the public, the control room and the crews on the road, and flags the gaps before they cost lives.</p>
+      <div class="simx-cta">
+        <a class="btn primary" href="#report" data-for="public">🆘 Report an emergency</a>
+        <a class="btn" href="#drill" data-for="public">Practise in the mock drill</a>
+        <a class="btn primary" href="#command">Try it live in the command centre</a>
+        <button type="button" class="btn ghost" id="simReplay">↺ Replay from the start</button>
+      </div>
+      <p class="simx-note">An illustration of the scenarios. People, places and numbers are simulated sample data.</p>
+    </div>
   </div>
 </section>
 

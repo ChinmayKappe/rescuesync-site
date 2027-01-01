@@ -51,16 +51,42 @@
   // Two optional writers, tried in order: Claude through the site's own api/chat (needs an API key on Vercel),
   // then the free Cloudflare Workers AI worker (tools/rescuesync-ai-worker.js, no key). Neither? Built-in replies.
   const WORKER_URL = 'https://rescuesync-ai.chinmay-k1708.workers.dev';
-  let aiUrl = null, aiChecked = false, typing = false;
-  async function ready(url) {
-    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch(url, { signal: c.signal }); clearTimeout(t); return r.ok && !!(await r.json()).ready; } catch (e) { return false; }
-  }
+  let aiUrl = null, aiChecked = false, readUrl = null, readChecked = false, typing = false;
+  const infos = {};
+  const info = url => infos[url] ||= (async () => {
+    try { const c = new AbortController(), t = setTimeout(() => c.abort(), 2500); const r = await fetch(url, { signal: c.signal }); clearTimeout(t); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  })();
+  const usable = () => A.mode !== 'live' && /^https?:$/.test(location.protocol);
   async function aiReady() {
     if (aiChecked) return !!aiUrl;
     aiChecked = true;
-    if (A.mode === 'live' || !/^https?:$/.test(location.protocol)) return false;
-    for (const url of ['api/chat', WORKER_URL]) if (url && await ready(url)) { aiUrl = url; break; }
+    if (!usable()) return false;
+    for (const url of ['api/chat', WORKER_URL]) if ((await info(url))?.ready) { aiUrl = url; break; }
     return !!aiUrl;
+  }
+  // a third optional step: when the rules cannot read a text (they ask for the place or for details), a worker
+  // that says it can read ({ read: true }) gets the text and this map's place names, and answers with a type and a
+  // name from that list. The engine checks the answer again (aiRead) and marks the report as read by AI.
+  async function readerReady() {
+    if (readChecked) return !!readUrl;
+    readChecked = true;
+    if (!usable()) return false;
+    for (const url of ['api/chat', WORKER_URL]) { const j = await info(url); if (j && j.ready && j.read) { readUrl = url; break; } }
+    return !!readUrl;
+  }
+  async function aiReadText(thId) {
+    const th = A.V.threads.find(t => t.id === thId), places = A.placeNames();
+    if (!th || !places.length) return null;
+    // the texts since the last one that became a report: the ones the rules asked about
+    const ins = th.msgs.filter(m => m.dir === 'in'), recent = [];
+    for (let k = ins.length - 1; k >= 0 && recent.length < 3; k--) { if (k < ins.length - 1 && !/^ask-/.test(ins[k].act || '')) break; recent.unshift(ins[k].text); }
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
+      const r = await fetch(readUrl, { method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'read', text: recent.join('\n'), places, city: A.V.scenario.cityName || '' }) });
+      clearTimeout(t);
+      const j = await r.json();
+      return r.ok && j.reading ? { reading: j.reading, by: j.model || 'AI' } : null;
+    } catch (e) { return null; }
   }
   function facts(thId) {
     const v = A.V, th = v.threads.find(t => t.id === thId), i = th && th.incident && v.incidents.find(x => x.id === th.incident);
@@ -87,18 +113,25 @@
     const name = $('rpName').value.trim().slice(0, 40);
     store('rescuesync-name', $('rpName').value.trim());
     try {
-      const ai = await aiReady();
-      const r = await act('sms', { from: phone, name, real: true, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}), ...(ai ? { quiet: true } : {}) });
+      const ai = await aiReady(), reader = await readerReady(), quiet = ai || reader;
+      const r = await act('sms', { from: phone, name, real: true, text: text.trim(), ...(place && !thread ? { loc: { x: place.x, y: place.y } } : {}), ...(quiet ? { quiet: true } : {}) });
       const v = A.V, th = r && r.thread ? r.thread : (v.threads.find(t => t.name === name && t.msgs.some(m => m.text === text.trim())) || {}).id;
       if (th) thread = th;
-      if (ai && th && r && r.reply != null) {
+      if (quiet && th && r && r.reply != null) {
         typing = true; key = ''; update(A.V);
         const wasRunning = A.V.running;
         if (wasRunning) await act('control', { running: false });   // the demo clock waits while the reply is written
-        const better = r.reply ? await aiWrite(th, r.reply) : null;
+        let draft = r.reply;
+        // the rules asked for the place or for details: the AI reader may fill them in from the map's own names
+        if (reader && /^ask-/.test(r.action || '')) {
+          const got = await aiReadText(th);
+          const r2 = got && await act('aiRead', { thread: th, reading: got.reading, by: got.by, quiet: true });
+          if (r2 && r2.reply) draft = r2.reply;
+        }
+        const better = ai && draft ? await aiWrite(th, draft) : null;
         typing = false;
-        const reply = better || r.reply;
-        if (reply) await act('smsReply', { thread: th, text: reply });
+        const reply = better || draft;
+        if (reply) await act('smsReply', { thread: th, text: reply, auto: true });
         if (wasRunning) await act('control', { running: true });
       }
       if (A.V && !A.V.running) await act('control', { running: true });

@@ -841,6 +841,10 @@
       log(`Text from ${th.name || C.mask(th.from)}: asked for ${!q.place ? 'a location' : 'details'}.`);
       return { thread: th.id, incident: null, action: !q.place ? 'ask-location' : 'ask-details' };
     }
+    return file(th, q, seed);
+  }
+  // turn what a person told us into an incident (or add it to one we have) and tell them; extra goes after the first line
+  function file(th, q, seed, extra) {
     th.pending = null;
     const r = report({ title: C.title(q), type: q.type, x: q.place.x, y: q.place.y, people: q.people, injured: q.injured, hazard: q.hazard, trend: q.trend, src: th.via || 'SMS', area: q.place.area, merge: 'max', hint: th.msgs.filter(m => m.dir === 'in').map(m => m.text).join(' ') });
     th.incident = r.id;
@@ -854,16 +858,63 @@
     else if (way) { th.told.push('d'); coming = C.reply.onTheWay(way.name, eta(way, i), seed, th.lang); }
     const aid = EN(th) ? CH.firstAid(th, th.msgs.filter(m => m.dir === 'in').slice(-3).map(m => m.text).join(' ')) : '';
     let msg = C.reply.logged(th, q, i, r.merged, seed, coming, !!aid);
+    if (extra) msg += ' ' + extra;
     if (aid) msg += '\n\n' + aid;
     if (EN(th) && !aid) { const fq = CH.firstQuestion(th, q.type); if (fq && !/\?\s*$/.test(msg)) msg += ' ' + fq; }
     out(th, msg);
     return { thread: th.id, incident: r.id, merged: r.merged, action: 'report' };
   }
-  function smsReply(threadId, text) {
+  // ---------- an AI reader (optional) for a text the rules could not read ----------
+  // Used only after the rules asked for a place or for details (the browser or the server asks a model, see
+  // tools/rescuesync-ai-worker.js). The reading can fill only what the rules left empty: a type from the list and a
+  // place from the map's own names (C.placeOf), so a made-up place finds nothing. Numbers are capped. A report it
+  // completes is marked as read by AI, the control room is asked to confirm it, and the reply asks the person to
+  // correct it if it is wrong.
+  function aiReadIn(input) {
+    const th = S.threads.find(x => x.id === input.thread) || fail('Unknown conversation');
+    const a = input.reading && typeof input.reading === 'object' ? input.reading : {};
+    if (!th.pending) return { thread: th.id, incident: null, action: 'ignored' };
+    const pack = cityOf(), type = TYPES.includes(a.type) ? a.type : null;
+    const place = C.placeOf([a.place, a.cross], SCENARIOS[S.key], pack && KIT ? KIT.streets(pack) : ST);
+    const q = { ...th.pending }, used = [];
+    if (!q.type && type) { q.type = type; used.push('type'); }
+    if (!q.place && place) { q.place = place; used.push('place'); }
+    if (!used.length) return { thread: th.id, incident: null, action: 'no-help' };
+    const n = (v, max) => Number.isFinite(+v) && +v > 0 ? Math.min(max, Math.round(+v)) : 0, people = n(a.people, 200), injured = n(a.injured, 100);
+    if (people && (q.estimated || !q.people)) { q.people = people; q.estimated = false; }
+    if (injured > (q.injured || 0)) q.injured = injured;
+    if (a.worse === true && !q.trend) { q.trend = 1; q.hazard = Math.min(95, (q.hazard || 0) + 10); }
+    if (used.includes('type')) {
+      // the rules scored the danger without a type (40 points); move it to this type's starting point
+      q.hazard = q.type === 'medical' ? 0 : Math.max(0, Math.min(95, (q.hazard ?? 40) - 40 + (C.BASE_HAZARD[q.type] ?? 40)));
+      if (!q.people && ['trapped', 'flood', 'collapse'].includes(q.type)) { q.people = 2; q.estimated = true; }
+    }
+    const who = th.name || C.mask(th.from), what = used.join(' and ');
+    if (!q.type || !q.place) {
+      th.pending = q;
+      log(`Text from ${who}: the ${what} read by AI; still waiting for the ${!q.place ? 'location' : 'details'}.`);
+      return { thread: th.id, incident: null, action: 'ai-partial', ai: used };
+    }
+    const r = file(th, q, th.id + th.msgs.length, C.reply.check(th)), i = inc(r.incident);
+    if (!r.merged) i.ai = { t: S.t, read: used, by: str(input.by, 40) || 'AI', english: str(a.english, 200) || null };
+    log(`${r.incident}: the ${what} in a text from ${who} ${used.length > 1 ? 'were' : 'was'} read by AI${r.merged ? ', which matched it to this incident' : ''}. Please confirm with the caller.`, true);
+    return { ...r, action: 'report', ai: used };
+  }
+  function aiRead(input) {
+    capture = input.quiet ? [] : null;
+    let r;
+    try { r = aiReadIn(input); } finally { if (capture) { r && (r.reply = capture.join('\n\n')); capture = null; } }
+    const th = S.threads.find(x => x.id === r.thread), m = th && [...th.msgs].reverse().find(x => x.dir === 'in');
+    if (m && r.incident) { m.inc = r.incident; m.act = r.action; m.ai = true; }
+    S.rev++;
+    return r;
+  }
+  // by 'auto': the automatic reply, held back while an optional AI model read the text or rewrote the wording
+  function smsReply(threadId, text, by) {
     const th = S.threads.find(x => x.id === threadId) || fail('Unknown conversation');
     text = str(text, 480) || fail('Message is empty');
-    out(th, text, 'coordinator'); S.rev++;
-    log(`Control room replied to ${th.name || C.mask(th.from)}.`);
+    out(th, text, by === 'auto' ? 'auto' : 'coordinator'); S.rev++;
+    if (by !== 'auto') log(`Control room replied to ${th.name || C.mask(th.from)}.`);
   }
 
   // ---------- GPS from a responder's phone ----------
@@ -1002,6 +1053,7 @@
         score: score(i), delta: i.hist.length > 1 ? score(i) - i.hist[0] : 0, forecast: forecast(i),
         needs: needs(i), unmet: unmet(i), factors: factors(i).map(f => ({ label: f.label, pts: Math.round(f.pts) })),
         assigned: assigned(i).map(t => ({ id: t.id, name: t.name, status: t.status, eta: eta(t, i) })),
+        ai: i.ai ? { read: i.ai.read, by: i.ai.by, english: i.ai.english } : null,
         heard: i.heard || [i.src], closed: i.closed != null, closedAt: i.closed != null ? fmtClock(sc.start + i.closed) : null,
         times: { reported: i.reported, sent: i.sent ?? null, arrived: i.firstHelp, done: i.done ?? null, closed: i.closed ?? null },
         checks: checks(i).map(c => ({ k: c.k, ok: c.ok, text: c.text, at: c.t != null ? fmtClock(sc.start + c.t) : null })),
@@ -1034,7 +1086,9 @@
 
   return {
     load, restore, step, report, dispatch, dispatchAll, teamStatus, updateIncident, setControl, view,
-    sms, smsReply, teamLocation, setClosure, hospitalBeds, handover, setTraffic, drill,
+    sms, smsReply, aiRead, teamLocation, setClosure, hospitalBeds, handover, setTraffic, drill,
+    // the map's own place names, for an AI reader to choose from
+    placeNames: () => { const pack = cityOf(); return C.placeNames(SCENARIOS[S.key], pack && KIT ? KIT.streets(pack) : ST); },
     etaOf: (teamId, incId) => eta(team(teamId), inc(incId)),
     route: (teamId, incId) => { const t = team(teamId), i = inc(incId); return route(cls(t), t, i).map(p => ({ x: p.x, y: p.y, name: p.name })); },
     get state() { return S; },

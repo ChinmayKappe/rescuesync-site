@@ -57,7 +57,12 @@
       const extra = /school/i.test(l.label) ? ['school'] : /market/i.test(l.label) ? ['market', 'bazaar', 'bazar'] : /office/i.test(l.label) ? ['office', 'offices'] : /car park/i.test(l.label) ? ['parking', 'car park'] : /depot/i.test(l.label) ? ['depot', 'bus stand'] : /camp/i.test(l.label) ? ['camp', 'relief'] : [];
       P.push({ label: l.label.replace(/,.*$/, ''), keys: [...new Set([...words, ...extra])], x: l.x + l.w / 2, y: l.y + l.h / 2, area: { x: l.x - 10, y: l.y - 10, w: l.w + 20, h: l.h + 20 }, prec: 'building' });
     }
-    for (const h of sc.hospitals || []) P.push({ label: h.name, keys: [h.name.toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter(w => w.length > 3 && !STOP.test(w))[0]].filter(Boolean), x: h.x, y: h.y, area: { x: h.x - 50, y: h.y - 45, w: 100, h: 90 }, prec: 'building' });
+    // a hospital is found by its own word ("sassoon") or its whole name, never by a city's name or "city" alone:
+    // "Mumbai Pune expressway" is not KEM Hospital Pune, and "the city centre" is not City Hospital
+    const CITYN = /^(pune|mumbai|delhi|chennai|kolkata|hyderabad|bengaluru|bangalore|kathmandu|istanbul)$/;
+    const hkeys = n => { const ws = n.toLowerCase().replace(/['’.]/g, '').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean), short = ws.filter(w => !CITYN.test(w));
+      return [...new Set([ws.find(w => w.length > 3 && !STOP.test(w) && !CITYN.test(w) && w !== 'city' && w !== 'town'), ws.join(' '), short.length >= 2 ? short.join(' ') : null].filter(k => k && k.length >= 4))]; };
+    for (const h of sc.hospitals || []) P.push({ label: h.name, keys: hkeys(h.name), x: h.x, y: h.y, area: { x: h.x - 50, y: h.y - 45, w: 100, h: 90 }, prec: 'building' });
     if (streets && streets.named) {
       // a real city: every named street, plus hospitals, stations, colleges, temples and other known places
       const generic = /^(main|old|new|link|service|internal|station|market|ring|cross|first|second|third)$/;
@@ -101,6 +106,10 @@
     st = st.filter((a, _, all) => !all.some(b => b !== a && K(b) === K(a) && b.hit === b.keys[0] && a.hit !== a.keys[0]))
       .map(b => { const same = st.filter(a => a !== b && K(a) === K(b) && a.hit !== a.keys[0]); return same.length && b.pts ? { ...b, pts: [].concat(b.pts, ...same.map(a => a.pts || [])) } : b; });
     if (bld) return bld;
+    return junction(st) || st[0] || null;
+  }
+  // where two streets named together meet
+  function junction(st) {
     if (st.length >= 2 && st[0].pts) {    // two real streets: where they meet or come closest
       let best = null;
       for (let a = 0; a < st.length; a++) for (let b = a + 1; b < st.length; b++) {
@@ -113,9 +122,23 @@
       const v = st.find(p => p.area.h === 600), h = st.find(p => p.area.w === 1000);
       if (v && h) return { label: `${v.label} and ${h.label} junction`, x: v.x, y: h.y, area: { x: v.x - 45, y: h.y - 45, w: 90, h: 90 }, prec: 'junction' };
     }
-    return st[0] || null;
+    return null;
+  }
+  // for an AI reader (optional): the names it may choose from, and the place a chosen name means. A name that is
+  // not on the map's own list finds nothing, so the reader cannot send a team to a place it made up.
+  function placeNames(sc, streets) { return [...new Set(places(sc, streets).map(p => p.label))]; }
+  function placeOf(names, sc, streets) {
+    const P = places(sc, streets), picked = [], norm = x => String(x || '').toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
+    for (const n of [].concat(names || []).slice(0, 2)) {
+      const k = norm(n), same = k ? P.filter(p => norm(p.label) === k) : [];
+      if (!same.length || picked.some(p => p.label === same[0].label)) continue;
+      picked.push(same.length > 1 && same[0].pts ? { ...same[0], pts: [].concat(...same.map(p => p.pts || [])) } : same[0]);
+    }
+    const one = picked.find(p => !p.street) || junction(picked) || picked[0];
+    return one ? (({ keys, hit, pts, street, ...p }) => p)(one) : null;
   }
 
+  const BASE_HAZARD = { fire: 60, trapped: 50, collapse: 52, flood: 55, accident: 28, medical: 0 };
   function parse(text, sc, streets) {
     const lang = L ? L.lang(String(text || '')) : 'en';
     if (lang !== 'en') text = L.normalize(text);
@@ -167,7 +190,7 @@
     const estimated = !people && (type === 'trapped' || type === 'flood' || type === 'collapse');
     if (estimated) people = 2;
     const worse = URGENT.test(t) && !CALM.test(t);
-    const base = { fire: 60, trapped: 50, collapse: 52, flood: 55, accident: 28, medical: 0 }[type] ?? 40;
+    const base = BASE_HAZARD[type] ?? 40;
     const hazard = type === 'medical' ? 0 : Math.min(95, base + (worse ? 10 : 0) + (/\b(everywhere|whole|huge|massive|big|bahut)\b/.test(t) ? 8 : 0) - (CALM.test(t) ? 25 : 0));
     const floor = t.match(/\b(\d{1,2})(?:st|nd|rd|th)? ?(?:floor|flr|mala|manzil)\b/);
     const loc = locate(t, sc, streets, lang !== 'en' && lang);
@@ -253,6 +276,8 @@
       const now = coming ? ' ' + coming : '';
       return tidy(`${open(th, seed)}${head}${now} ${noTip ? '' : tip(p, seed)}${noTip ? '' : ask}`);
     },
+    // after an AI reader filled in what the rules could not read: the person can put it right
+    check: th => LR(th) && LR(th).check || 'If I have the place or what is happening wrong, reply and tell me.',
     updated: (th, seed) => LR(th) ? LR(th).updated : pick([`Got it${th.name ? ', ' + name1(th.name) : ''}. I've passed that on to the crew. Hang in there.`, 'Thanks, that helps. The crew has the update.', 'Understood, we\'ve updated the crew. Stay where you are if it\'s safe.'], seed),
     onTheWay: (team, eta, seed, lang) => L && L.R[lang] ? L.R[lang].onTheWay(team, eta) : pick([`${team} is on the way, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming: ${team} is about ${eta} min away.`], seed),
     dispatched: (th, team, eta, seed) => LR(th) ? LR(th).dispatched(team, eta) : pick([`Update: ${team} is on the way to you, about ${eta} min out.`, `${team} has been sent and should reach you in about ${eta} minutes.`, `Help is coming. ${team} is about ${eta} min away.`], seed) + (eta > 6 ? ' Please stay where you are.' : ''),
@@ -305,5 +330,5 @@
   // words worth matching against incident titles when a message could fit more than one incident
   const hints = text => (String(text).toLowerCase().match(/\b(kitchen|balcon\w*|lobby|reception|stair\w*|corridor|car ?park|parking|roof\w*|terrace|bridge|clinic|school|playground|wall|market|bus|office|lift|east|west|north|south|underpass|substation|flyover|lane|colony|camp)\b/g) || []).map(w => w.replace(/s$|ies$|ys$/, '').slice(0, 5));
   const mask = p => { const d = String(p).replace(/[^\d+]/g, ''); return d.length > 6 ? d.slice(0, 3) + ' ' + d.slice(3, 8) + ' •••' + d.slice(-2) : p; };
-  return { CH, lang: t => L ? L.lang(String(t || '')) : 'en', parse, title, reply, radio, isThanks, isSafe, stillNeed, mask, hints, TYPE_TXT };
+  return { CH, lang: t => L ? L.lang(String(t || '')) : 'en', parse, title, reply, radio, isThanks, isSafe, stillNeed, mask, hints, TYPE_TXT, BASE_HAZARD, placeNames, placeOf };
 });

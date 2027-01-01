@@ -207,7 +207,8 @@ async function act(name, body = {}) {
     if (name === 'drill') { if (body.key) await loadCity(cityOfKey(body.key)); out = local.drill({ ...body, now: Date.now() }); }
     if (name === 'scenario') local.load(body.key);
     if (name === 'sms') out = local.sms(body);
-    if (name === 'smsReply') local.smsReply(body.thread, body.text);
+    if (name === 'smsReply') local.smsReply(body.thread, body.text, body.auto ? 'auto' : undefined);
+    if (name === 'aiRead') out = local.aiRead(body);
     if (name === 'teamStatus') local.teamStatus(body.id, body.status);
     if (name === 'control' || name === 'scenario' || name === 'drill') scheduleLocal();
     show(local.view());
@@ -310,6 +311,7 @@ function renderDetail() {
   const chips = i.needs.map(k => { const m = un.indexOf(k); if (m >= 0) { un.splice(m, 1); return `<span class="chip miss">${K[k].label} needed</span>`; } return `<span class="chip ok">${K[k].label} covered</span>`; }).join('');
   $('detail').innerHTML = `<h3>${esc(i.id)} · ${esc(i.title)}</h3>
     <div class="muted">${esc(i.typeLabel)} · reported ${esc(i.reportedAt)} · ${i.sources} source${i.sources > 1 ? 's' : ''}${i.sms ? ` (${i.sms} text${i.sms > 1 ? 's' : ''})` : ''} · ${i.status === 'open' ? 'priority ' + i.score : 'resolved'}</div>
+    ${i.ai ? `<p class="ainote"><b>Read by AI.</b> The rules could not read the ${esc(i.ai.read.join(' or the '))} in the text, so an AI reader filled ${i.ai.read.length > 1 ? 'them' : 'it'} in${i.ai.english ? `: “${esc(i.ai.english)}”` : ''}. Please confirm with the caller.</p>` : ''}
     <div class="chips">${chips || '<span class="chip ok">Nothing more needed</span>'}${i.assigned.map(t => `<span class="chip">${esc(t.name)}, ${t.status === 'onsite' ? 'on site' : 'ETA ' + t.eta + ' min'}</span>`).join('')}</div>
     <div class="dq"><div><h4>How we heard</h4><div class="hchips">${RSProof.heardChips(i)}</div></div>
     <div><h4>Is it over?</h4>${RSProof.checklist(i)}</div></div>
@@ -378,7 +380,7 @@ function bubbles(th, mine) {
   if (mine && hold && hold.thread === th.id && Date.now() < hold.until) shown = th.msgs.slice(0, hold.n);
   for (const m of shown) {
     h += `<div class="bub ${m.dir}${m.dir === 'out' && m.by === 'coordinator' ? ' mine' : ''}">${esc(m.text)}<time>${esc(m.at)}</time></div>`;
-    if (!mine && m.dir === 'in') { const r = readAs(m.text); if (r.length) h += `<div class="read"><span>Read as</span>${r.map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
+    if (!mine && m.dir === 'in') { const r = readAs(m.text); if (m.ai) r.push('the rest read by AI: please confirm'); if (r.length) h += `<div class="read"><span>Read as</span>${r.map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
   }
   if (mine && hold && hold.thread === th.id && Date.now() < hold.until) h += '<div class="typing" aria-label="Control room is typing"><i></i><i></i><i></i></div>';
   return h;
@@ -513,7 +515,7 @@ function renderIncidents() {
     const help = i.status !== 'open' ? (i.closed ? '<b class="vok">✔ Closed, 4 of 4 checks</b>' : `<b class="vwait">Checking, ${RSProof.stage(i)} of 4</b>`) : i.assigned.map(t => esc(t.id)).join(', ') || '<b class="up">None yet</b>';
     return `<tr data-id="${esc(i.id)}">
       <td>${i.status === 'open' ? `<span class="score p-${band(i.score)}">${i.score}</span>${Math.abs(i.delta) >= 3 ? `<span class="delta ${i.delta > 0 ? 'up' : 'down'}">${i.delta > 0 ? '▲' : '▼'}${Math.abs(i.delta)}</span>` : ''}` : '—'}</td>
-      <td><b>${esc(i.id)}</b> ${esc(i.title)}<span class="sub">${esc(i.typeLabel)}${i.sources > 1 ? ` · ${i.sources} reports merged` : ''}${i.trend > 0 ? ' · getting worse' : ''}</span></td>
+      <td><b>${esc(i.id)}</b> ${esc(i.title)}<span class="sub">${esc(i.typeLabel)}${i.sources > 1 ? ` · ${i.sources} reports merged` : ''}${i.trend > 0 ? ' · getting worse' : ''}${i.ai ? ' · read by AI, to confirm' : ''}</span></td>
       <td>${i.people}</td><td>${i.injured}</td><td>${i.hazard}%</td><td>${help}</td></tr>`;
   }).join('') : `<tr><td colspan="6" class="muted">No incidents match.</td></tr>`;
   renderMap($('pickMap'), true);
@@ -815,6 +817,8 @@ window.RSApp = {
   refreshWatch() { watchKey = ''; if (V && view === 'command') renderWatch(); },
   // for the drill and study pages
   get V() { return V; }, get mode() { return mode; }, get account() { return { id: acct, ...ACC() }; }, act,
+  // the map's place names, for the optional AI reader on the Report page (only in the browser engine)
+  placeNames: () => mode === 'live' || !local ? [] : local.placeNames(),
   // a team's road route to an incident: drive minutes, distance and the roads it takes (only in the browser engine)
   routeInfo(teamId, incId) {
     if (mode === 'live' || !local) return null;

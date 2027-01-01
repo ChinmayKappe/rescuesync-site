@@ -8,6 +8,7 @@
   const ORDER = ['smart', 'priority', 'optimal', 'nearest', 'fcfs', 'smart-onsite'];
   const pct = (a, b) => Math.round((1 - a / b) * 100);
   const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---- headline tiles ----
   const s = P.smart, fc = P.fcfs;
@@ -115,6 +116,20 @@
       (q ? `In the scripted earthquake the next version reached critical emergencies ${f1(q.next.criticalResponse)} min after the report instead of ${f1(q.smart.criticalResponse)}, so it is not the default yet. ` : '') +
       'Try it on the Race page.';
     $('rnext').hidden = $('rnextH').hidden = false;
+  }
+
+  // ---- reading texts the rules cannot read (experiments/ai_read_eval.js) ----
+  if (R.aiRead && $('raiCard')) {
+    const A = R.aiRead, ai = A.withAI, r = A.rules.withPlace;
+    $('raiBars').innerHTML = A.groups.map(g => `<div class="sm"><span>${esc(g.group[0].toUpperCase() + g.group.slice(1))}</span><span class="sm-t">` +
+      (ai ? `<i class="b" style="width:${g.rules / g.of * 100}%"></i><i class="a" style="width:${g.withAI / g.of * 100}%"></i>` : `<i class="b" style="width:${g.rules / g.of * 100}%;height:24px;top:0"></i>`) +
+      `</span><em>${ai ? g.withAI : g.rules} of ${g.of}<small>right</small></em></div>`).join('');
+    $('raiFoot').innerHTML = (ai ? '<i class="key b"></i>rules alone <i class="key a"></i>with the AI reader · ' : '<i class="key b"></i>rules alone · ') +
+      `${A.messages} hard messages written to trip the rules: misspelt streets, local names such as Z bridge and JM road, Kannada, Urdu, Punjabi and Malayalam, and texts with no usable place. ` +
+      `Of the ${r.of} that name a place on the map, the rules alone filed ${r.right}, asked again for ${r.asking} and sent none to a wrong place${r.wrongPlace ? ` (except ${r.wrongPlace})` : ''}; all ${A.rules.noPlace.of} with no usable place were asked again. ` +
+      (ai ? `With the AI reader: ${ai.withPlace.right} filed right, ${ai.withPlace.asking} asked again, ${ai.withPlace.wrongPlace} at a wrong place, ${ai.withPlace.wrongType} of the wrong kind; ${ai.noPlace.askedAgain} of ${ai.noPlace.of} with no usable place were still asked again.`
+        : 'The AI step is built and tested with a stand-in model; it has not been measured with a real model yet.');
+    $('raiCard').hidden = $('rnext').hidden = $('rnextH').hidden = false;
   }
 
   // ---- significance: one plain chip, details on hover ----

@@ -72,6 +72,10 @@
         const keys = [k]; if (short !== k && short.length >= 5 && !generic.test(short)) keys.push(short);
         // "Lokmanya Tilak Road" is also just "Tilak Road" (but "Egmore High Road" is not just "High Road")
         const ws = k.split(/\s+/); if (ws.length >= 3 && short !== k && ws[ws.length - 2].length >= 4 && !/^(high|main|cross|link|new|old|ring|station|service)$/.test(ws[ws.length - 2])) keys.push(ws.slice(-2).join(' '));
+        // a two-word name is often written as one: "Mukharam Jahi Road" is also "Mukharamjahi Road" (ముకరంజాహి రోడ్డు)
+        // (and "Chader Ghat Bridge" is "Chaderghat Bridge")
+        const jn = k.match(/^([a-z]{3,}) ([a-z]{3,})( (?:high |main )?(?:road|rd|marg|path|street|st|lane|salai|sarani|bridge|flyover))$/);
+        if (jn && ![jn[1], jn[2]].some(w => generic.test(w) || w === 'high')) keys.push(jn[1] + jn[2] + jn[3]);
         // people say "road" for a marg, a path, a salai (Tamil) or a sarani (Bengali), and the other way round
         for (const x of [...keys]) { const m = x.match(/^(.*) (road|marg|path|salai|sarani)$/); if (m && m[1].length >= 4) for (const w of ['road', 'marg', 'path']) if (w !== m[2]) keys.push(m[1] + ' ' + w); }
         P.push({ label: st.name, keys, street: true, x: st.x, y: st.y, pts: st.pts, area: { x: st.x - 45, y: st.y - 45, w: 90, h: 90 }, prec: 'street' });
@@ -89,22 +93,45 @@
     }
     return P;
   }
+  // words that only say what kind of street it is
+  const TYPE_W = ['road', 'street', 'lane', 'marg', 'path', 'salai', 'sarani', 'nagar', 'chowk', 'galli', 'gali', 'bazar', 'market', 'station', 'bridge', 'colony', 'circle', 'cross', 'main', 'avenue'];
+  const lite = s => String(s).toLowerCase().replace(/[^a-z ]/g, '').replace(/(.)\1+/g, '$1');
+  function lev(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+    return prev[b.length];
+  }
   function locate(t, sc, streets, loose) {
     const P = places(sc, streets);
     // a message first written in Devanagari is matched loosely, by consonants: "lakshmi rod" finds Laxmi Road
     const sk = s => ' ' + s.split(/\s+/).map(w => L.skel(w, loose)).filter(Boolean).join(' ') + ' ', tsk = loose && L ? sk(t) : '';
-    const test = (p, s) => { p.hit = p.keys.filter(k => new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(s) || (loose && L && sk(k).length >= 6 && tsk.includes(sk(k)))).sort((a, b) => b.length - a.length)[0]; return !!p.hit; };
+    // ...but a name that sounds like a plain street word is not found by that word: "street" is not Stuart Lane
+    const plain = loose && L ? new Set(TYPE_W.map(w => sk(w))) : null;
+    const test = (p, s) => { p.hit = p.keys.filter(k => new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(s) || (loose && L && sk(k).length >= 6 && !plain.has(sk(k)) && tsk.includes(sk(k)))).sort((a, b) => b.length - a.length)[0]; return !!p.hit; };
     // a street's own name is not a landmark: "Market Road" is not the old market
     const rest = P.filter(p => p.street).reduce((s, p) => s.split(p.keys[0]).join(' '), t);
-    const hits = P.filter(p => test(p, p.street ? t : rest));
-    const bld = hits.find(p => !p.street);
+    let hits = P.filter(p => test(p, p.street ? t : rest));
     // one stretch of text can name only one street: "laxmi road" is Laxmi Road, not also Laxmi Path (read as "road")
     // or Gadge Maharaj Road (read from "maharaj road"); the street whose own name matched the longest text wins
     const K = p => sk(p.hit).trim();
+    // the same holds between a street and a place when names are matched by sound: "nampalli station road" is
+    // Nampally Station Road, not Nampally Railway Station, and "nampalli railway station" is not Railway Station Lane
+    if (loose && L) hits = hits.filter(a => !hits.some(b => b !== a && !b.street !== !a.street && K(b).length > K(a).length && (' ' + K(b) + ' ').includes(' ' + K(a) + ' ')));
+    const bld = hits.find(p => !p.street);
     // two map streets read from the same words ("Laxmi Road" and "Laxmi Path") are taken as one street, drawn by both
     let st = hits.filter(p => p.street).filter((a, _, all) => !all.some(b => b !== a && K(b).length > K(a).length && K(b).includes(K(a))));
+    // which words of the text a street was read from, and how far its spelling is from them
+    const W = t.replace(/[.]/g, '').replace(/[^\p{L}\p{N}'\s]/gu, ' ').split(/\s+/).filter(Boolean);
+    const at = p => { if (p.at) return p.at; const n = p.hit.split(/\s+/).length, kk = sk(p.hit); let best = { i: -1, d: 99 };
+      for (let i = 0; i + n <= W.length; i++) { const s = W.slice(i, i + n).join(' '); if (s === p.hit || (loose && L && sk(s) === kk)) { const d = lev(lite(s), lite(p.hit)); if (d < best.d) best = { i, d }; } }
+      return (p.at = best); };
+    const same = (a, b) => K(a) === K(b) && at(a).i >= 0 && at(a).i === at(b).i;
+    // of two streets read from the same words, the one spelt more like them wins: "hals road" is Halls Road, not Ellis Road
+    st = st.filter((a, _, all) => !all.some(b => b !== a && same(a, b) && at(b).d < at(a).d));
     st = st.filter((a, _, all) => !all.some(b => b !== a && K(b) === K(a) && b.hit === b.keys[0] && a.hit !== a.keys[0]))
-      .map(b => { const same = st.filter(a => a !== b && K(a) === K(b) && a.hit !== a.keys[0]); return same.length && b.pts ? { ...b, pts: [].concat(b.pts, ...same.map(a => a.pts || [])) } : b; });
+      .map(b => { const m = st.filter(a => a !== b && K(a) === K(b) && a.hit !== a.keys[0]); return m.length && b.pts ? { ...b, pts: [].concat(b.pts, ...m.map(a => a.pts || [])) } : b; });
+    // what is still left from the same words is one street (drawn by all), not a junction of two
+    st = st.filter((a, i, all) => !all.slice(0, i).some(b => same(a, b)));
     if (bld) return bld;
     return junction(st) || st[0] || null;
   }

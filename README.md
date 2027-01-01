@@ -68,7 +68,7 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 
 ### Reports from the public
 - **Real SMS** through an ordinary Android phone used as a gateway, or any Twilio-style SMS gateway; **WhatsApp** and **voice calls** (IVR with speech to text).
-- **Text-message reader** in English, Hinglish, Hindi, Marathi, Gujarati, Tamil, Bengali and Telugu: type of emergency, place, head counts, floor, children or elderly, worsening. It asks for what is missing and replies in the sender's language.
+- **Text-message reader** in English, Hinglish, Hindi, Marathi, Gujarati, Tamil, Bengali and Telugu: type of emergency, place, head counts, floor, children or elderly, worsening. It asks for what is missing and replies in the sender's language. Place names are also matched by sound across scripts (Telugu ముకరంజాహి is Mukharam Jahi Road); on a held-out set of 24 new Tamil and Telugu messages the street was right in 21, up from 17 with the earlier rules.
 - **Official alerts**: live USGS earthquakes, UN/EU GDACS alerts, Open-Meteo rain warnings, and CAP 1.1/1.2 alerts in and out.
 
 ### People and roles

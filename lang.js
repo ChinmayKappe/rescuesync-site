@@ -106,9 +106,11 @@
   const LEX_TA = [
     ['தீப்பிடித்து', 'fire'], ['தீ பிடித்து', 'fire'], ['தீ', 'fire'], ['நெருப்பு', 'fire'], ['புகை', 'smoke'], ['எரிகிறது', 'burning'], ['எரிவாயு கசிவு', 'gas leak'],
     ['சிக்கியுள்ளனர்', 'trapped'], ['சிக்கியுள்ளார்', 'trapped'], ['சிக்கியுள்ளோம்', 'trapped'], ['சிக்கிக்கொண்டோம்', 'trapped'], ['சிக்கிக்கொண்டனர்', 'trapped'], ['சிக்கி', 'trapped'],
-    ['மாட்டிக்கொண்டோம்', 'trapped'], ['மாட்டிக்கொண்டனர்', 'trapped'], ['மாட்டிக்கொண்டார்', 'trapped'], ['வெளியேற முடியவில்லை', 'cant get out'],
+    ['மாட்டிக்கொண்டோம்', 'trapped'], ['மாட்டிக்கொண்டனர்', 'trapped'], ['மாட்டிக்கொண்டார்', 'trapped'],
+    // spoken Tamil, as people text it
+    ['மாட்டிக்கிட்டாங்க', 'trapped'], ['மாட்டிக்கிட்டோம்', 'trapped'], ['மாட்டிக்கிட்டார்', 'trapped'], ['மாட்டிக்கிட்டான்', 'trapped'], ['சிக்கிட்டாங்க', 'trapped'], ['குழந்தைங்க', 'children'], ['உள்ள', 'inside'], ['வீட்ல', 'house'], ['ரோட்ல', 'road'], ['தெருவுல', 'street'], ['வெளியேற முடியவில்லை', 'cant get out'],
     ['இடிந்து விழுந்தது', 'collapsed'], ['இடிந்து விழுந்தன', 'collapsed'], ['இடிந்தது', 'collapsed'], ['இடிந்து', 'collapsed'], ['கட்டிடம்', 'building'], ['சுவர்', 'wall'], ['இடிபாடுகள்', 'debris'], ['நிலநடுக்கம்', 'earthquake'],
-    ['வெள்ளம்', 'flood'], ['வெள்ள நீர்', 'flood water'], ['தண்ணீர்', 'water'], ['நீர்', 'water'], ['கடல் நீர்', 'sea water'], ['மூழ்கி', 'drowning'], ['மூழ்குகிறது', 'drowning'],
+    ['வெள்ளம்', 'flood'], ['வெள்ள நீர்', 'flood water'], ['தண்ணீர்', 'water'], ['நீர்', 'water'], ['கடல் நீர்', 'sea water'], ['மூழ்கி', 'drowning'], ['மூழ்குகிறது', 'drowning'], ['மூழ்குகிறார்', 'drowning'], ['மூழ்குகிறான்', 'drowning'], ['மூழ்குகிறாள்', 'drowning'], ['மூழ்கினார்', 'drowning'], ['ஆற்றில்', 'river'],
     ['விபத்து', 'accident'], ['மோதின', 'crash'], ['மோதியது', 'crash'], ['மோதல்', 'crash'], ['கவிழ்ந்தது', 'overturned'], ['பேருந்து', 'bus'], ['பேருந்தும்', 'bus'], ['லாரி', 'truck'], ['கார்', 'car'], ['பைக்', 'bike'], ['பைக்கும்', 'bike'],
     ['படுகாயம்', 'badly injured'], ['காயமடைந்தனர்', 'injured'], ['காயமடைந்தார்', 'injured'], ['காயம்', 'injured'], ['இரத்தம்', 'bleeding'], ['ரத்தம்', 'bleeding'], ['மயங்கி', 'fainted'], ['மயக்கம்', 'unconscious'],
     ['மூச்சு விட முடியவில்லை', 'cant breathe'], ['மூச்சுத் திணறல்', 'cant breathe'], ['மாரடைப்பு', 'heart attack'], ['பாம்பு கடித்தது', 'snake bite'],
@@ -116,6 +118,10 @@
     ['பேர்', 'people'], ['பேரும்', 'people'], ['மக்கள்', 'people'], ['நாங்கள்', 'we'], ['எங்களை', 'us'], ['ஒருவர்', 'one person'], ['குழந்தை', 'child'], ['குழந்தைகள்', 'children'], ['முதியவர்', 'old man'], ['பெண்', 'woman'], ['ஓட்டுநர்', 'driver'],
     ['உள்ளே', 'inside'], ['மாடியில்', 'terrace'], ['மாடி', 'floor'], ['கூரை', 'roof'], ['வீடு', 'house'], ['வீட்டில்', 'house'], ['கடை', 'shop'], ['கடையில்', 'shop'], ['அருகே', 'near'], ['அருகில்', 'near'], ['பக்கத்தில்', 'near'],
     ['சாலை', 'road'], ['ரோடு', 'road'], ['ரோட்டில்', 'road'], ['தெரு', 'street'], ['தெருவில்', 'street'], ['ஹை ரோடு', 'high road'], ['ஹை ரோட்டில்', 'high road'],
+    ['ஸ்டேஷன்', 'station'], ['நிலையம்', 'station'], ['பாலம்', 'bridge'], ['மேம்பாலம்', 'flyover'], ['சுரங்கப்பாதை', 'subway'], ['சந்திப்பு', 'junction'], ['ரயில் நிலையம்', 'railway station'], ['காலேஜ்', 'college'], ['கல்லூரி', 'college'],
+    // areas whose Tamil name is not the English one: Thiruvallikeni is Triplicane, Ezhumbur is Egmore
+    ['திருவல்லிக்கேணி', 'triplicane'], ['எழும்பூர்', 'egmore'], ['கீழ்ப்பாக்கம்', 'kilpauk'], ['வண்ணாரப்பேட்டை', 'washermanpet'], ['தண்டையார்பேட்டை', 'tondiarpet'],
+    ['மயிலாப்பூர்', 'mylapore'], ['பாரிமுனை', 'parrys'], ['சேப்பாக்கம்', 'chepauk'], ['புரசைவாக்கம்', 'purasawalkam'], ['சென்ட்ரல்', 'central'], ['ஆயிரம் விளக்கு', 'thousand lights'],
     ['உதவி', 'help'], ['காப்பாற்றுங்கள்', 'bachao'], ['சீக்கிரம்', 'jaldi'], ['பாதுகாப்பாக', 'safe now'], ['நன்றி', 'thanks'], ['ஆம்', 'yes'], ['இல்லை', 'no'],
     ['ஒரு', 'one'], ['ஒன்று', 'one'], ['இரண்டு', 'two'], ['மூன்று', 'three'], ['நான்கு', 'four'], ['ஐந்து', 'five'], ['ஆறு', 'six'], ['ஏழு', 'seven'], ['எட்டு', 'eight'], ['பத்து', 'ten'],
   ];
@@ -130,40 +136,41 @@
     ['জন', 'people'], ['লোক', 'person'], ['মানুষ', 'people'], ['আমরা', 'we'], ['আমাদের', 'us'], ['একজন', 'one person'], ['দুজন', 'two people'], ['তিনজন', 'three people'], ['চারজন', 'four people'], ['পাঁচজন', 'five people'],
     ['শিশু', 'child'], ['শিশুর', 'child'], ['বাচ্চা', 'child'], ['বয়স্ক', 'old'], ['মহিলা', 'woman'], ['চালক', 'driver'],
     ['ভিতরে', 'inside'], ['ভেতরে', 'inside'], ['ছাদে', 'roof'], ['দোতলায়', '2nd floor'], ['তিনতলায়', '3rd floor'], ['চারতলায়', '4th floor'], ['তলায়', 'floor'], ['দোকানে', 'shop'], ['দোকান', 'shop'], ['কাছে', 'near'], ['পাশে', 'near'],
-    ['রাস্তা', 'road'], ['রোড', 'road'], ['স্ট্রিট', 'street'], ['সরণি', 'sarani'], ['অ্যাভিনিউ', 'avenue'], ['লেন', 'lane'],
+    ['রাস্তা', 'road'], ['রোড', 'road'], ['স্ট্রিট', 'street'], ['সরণি', 'sarani'], ['অ্যাভিনিউ', 'avenue'], ['লেন', 'lane'], ['স্টেশন', 'station'], ['কলেজ', 'college'], ['ব্রিজ', 'bridge'], ['সেতু', 'bridge'], ['উড়ালপুল', 'flyover'],
     ['সাহায্য', 'help'], ['বাঁচান', 'bachao'], ['তাড়াতাড়ি', 'jaldi'], ['নিরাপদ', 'safe now'], ['ধন্যবাদ', 'thanks'], ['হ্যাঁ', 'yes'], ['না', 'no'],
     ['এক', 'one'], ['একটা', 'one'], ['একটি', 'one'], ['দুই', 'two'], ['তিন', 'three'], ['চার', 'four'], ['পাঁচ', 'five'], ['ছয়', 'six'], ['সাত', 'seven'], ['আট', 'eight'], ['দশ', 'ten'],
   ];
   const LEX_TE = [
     ['మంటలు చెలరేగాయి', 'fire'], ['మంటలు', 'fire'], ['మంట', 'fire'], ['అగ్ని ప్రమాదం', 'fire'], ['పొగ', 'smoke'], ['కాలిపోతోంది', 'burning'], ['గ్యాస్ లీక్', 'gas leak'],
     ['చిక్కుకున్నారు', 'trapped'], ['చిక్కుకున్నాం', 'trapped'], ['చిక్కుకున్నాడు', 'trapped'], ['చిక్కుకుపోయారు', 'trapped'], ['ఇరుక్కుపోయారు', 'trapped'], ['బయటకు రాలేకపోతున్నాం', 'cant get out'],
-    ['కూలిపోయింది', 'collapsed'], ['కూలిపోయాయి', 'collapsed'], ['కూలి', 'collapsed'], ['భవనం', 'building'], ['గోడ', 'wall'], ['శిథిలాల', 'debris'], ['శిథిలాలు', 'debris'], ['కింద', 'under'], ['భూకంపం', 'earthquake'],
-    ['వరద', 'flood'], ['వరదలు', 'flood'], ['నీరు', 'water'], ['నీళ్లు', 'water'], ['మునిగి', 'drowning'], ['మునిగిపోతున్నారు', 'drowning'],
+    ['కూలిపోయింది', 'collapsed'], ['కూలిపోయాయి', 'collapsed'], ['కూలింది', 'collapsed'], ['కూలాయి', 'collapsed'], ['కూలి', 'collapsed'], ['భవనం', 'building'], ['గోడ', 'wall'], ['శిథిలాల', 'debris'], ['శిథిలాలు', 'debris'], ['కింద', 'under'], ['భూకంపం', 'earthquake'],
+    ['వరద', 'flood'], ['వరదలు', 'flood'], ['నీరు', 'water'], ['నీళ్లు', 'water'], ['మునిగి', 'drowning'], ['మునిగిపోతున్నారు', 'drowning'], ['మునిగిపోతున్నాడు', 'drowning'], ['మునిగిపోతోంది', 'drowning'], ['మునిగిపోయాడు', 'drowning'], ['మునిగిపోయింది', 'drowning'], ['నదిలో', 'river'], ['నది', 'river'],
     ['ప్రమాదం', 'accident'], ['ఢీకొన్నాయి', 'crash'], ['ఢీకొంది', 'crash'], ['బోల్తా పడింది', 'overturned'], ['బోల్తా', 'overturned'], ['బస్సు', 'bus'], ['బైక్', 'bike'], ['కారు', 'car'], ['లారీ', 'truck'],
     ['గాయపడ్డారు', 'injured'], ['గాయపడ్డాడు', 'injured'], ['గాయాలు', 'injured'], ['గాయం', 'injured'], ['రక్తం', 'bleeding'], ['స్పృహ తప్పి', 'unconscious'], ['స్పృహ కోల్పోయాడు', 'unconscious'],
     ['ఊపిరి ఆడటం లేదు', 'cant breathe'], ['ఊపిరి', 'breathing'], ['గుండెపోటు', 'heart attack'], ['పాము కాటు', 'snake bite'],
     ['ఎవరికీ గాయాలు కాలేదు', 'no one injured'], ['ఎవరికీ ఏమీ కాలేదు', 'no one hurt'],
-    ['మంది', 'people'], ['మనుషులు', 'people'], ['జనం', 'people'], ['మేము', 'we'], ['మమ్మల్ని', 'us'], ['ఒకరు', 'one person'], ['ఒకరికి', 'one person'], ['ఇద్దరు', 'two people'], ['ఇద్దరికి', 'two people'], ['ముగ్గురికి', 'three people'], ['నలుగురికి', 'four people'], ['ముగ్గురు', 'three people'], ['నలుగురు', 'four people'],
+    ['మంది', 'people'], ['మనుషులు', 'people'], ['ఒక వ్యక్తి', 'one person'], ['వ్యక్తి', 'person'], ['వ్యక్తికి', 'person'], ['జనం', 'people'], ['మేము', 'we'], ['మమ్మల్ని', 'us'], ['ఒకరు', 'one person'], ['ఒకరికి', 'one person'], ['ఇద్దరు', 'two people'], ['ఇద్దరికి', 'two people'], ['ముగ్గురికి', 'three people'], ['నలుగురికి', 'four people'], ['ముగ్గురు', 'three people'], ['నలుగురు', 'four people'],
     ['పిల్లవాడు', 'child'], ['పిల్లవాడికి', 'child'], ['పిల్లలు', 'children'], ['వృద్ధుడు', 'old man'], ['మహిళ', 'woman'], ['డ్రైవర్', 'driver'],
     ['లోపల', 'inside'], ['ఇంట్లో', 'house'], ['ఇల్లు', 'house'], ['షాపులో', 'shop'], ['దుకాణం', 'shop'], ['దగ్గర', 'near'], ['పక్కన', 'near'], ['అంతస్తులో', 'floor'], ['రెండో అంతస్తు', '2nd floor'], ['మూడో అంతస్తు', '3rd floor'], ['నాలుగో అంతస్తు', '4th floor'], ['పైకప్పు', 'roof'],
-    ['రోడ్డు', 'road'], ['రోడ్', 'road'], ['వీధి', 'street'], ['స్ట్రీట్', 'street'], ['మార్గ్', 'marg'],
+    ['రోడ్డు', 'road'], ['రోడ్', 'road'], ['వీధి', 'street'], ['స్ట్రీట్', 'street'], ['మార్గ్', 'marg'], ['స్టేషన్', 'station'], ['రైల్వే స్టేషన్', 'railway station'], ['బ్రిడ్జి', 'bridge'], ['బ్రిడ్జ్', 'bridge'], ['వంతెన', 'bridge'], ['ఫ్లైఓవర్', 'flyover'], ['కూడలి', 'junction'], ['చౌరస్తా', 'junction'], ['కాలేజీ', 'college'], ['కాలేజ్', 'college'], ['కళాశాల', 'college'],
     ['సహాయం', 'help'], ['కాపాడండి', 'bachao'], ['త్వరగా', 'jaldi'], ['సురక్షితంగా', 'safe now'], ['ధన్యవాదాలు', 'thanks'], ['అవును', 'yes'], ['లేదు', 'no'],
     ['ఒక', 'one'], ['రెండు', 'two'], ['మూడు', 'three'], ['నాలుగు', 'four'], ['ఐదు', 'five'], ['ఆరు', 'six'], ['ఏడు', 'seven'], ['ఎనిమిది', 'eight'], ['పది', 'ten'],
   ];
   // case endings and postpositions that stick to a word ("சாலையில்" on the road, "সরণিতে" on the sarani, "రోడ్డులో" on the road)
   const ENDS = {
-    ta: ['யில்', 'இல்', 'ில்', 'க்கு', 'ுக்கு', 'ிற்கு', 'ின்', 'ும்', 'ை', 'ில', 'ிலிருந்து'],
+    ta: ['யில்', 'இல்', 'ில்', 'க்கு', 'ுக்கு', 'ிற்கு', 'ின்', 'ும்', 'ை', 'ில', 'ிலிருந்து', 'த்தில்', 'த்தை', 'த்துக்கு', 'த்தின்', 'த்தில', 'த்துல'],
     bn: ['তে', 'ের', 'য়ে', 'য়', 'কে', 'র', 'ে'],
     te: ['లో', 'కి', 'కు', 'ని', 'ను', 'పై', 'లోని'],
   };
-  const prepLex = (list, ends) => {
+  const prepLex = (list, ends, back = []) => {
     const L = list.map(([a, b]) => [toDev(a).normalize('NFC'), b]).sort((x, y) => y[0].length - x[0].length);
-    return { PH: L.filter(([a]) => a.includes(' ')), W: new Map(L.filter(([a]) => !a.includes(' '))), E: ends.map(e => toDev(e).normalize('NFC')).sort((x, y) => y.length - x.length) };
+    return { PH: L.filter(([a]) => a.includes(' ')), W: new Map(L.filter(([a]) => !a.includes(' '))), E: ends.map(e => toDev(e).normalize('NFC')).sort((x, y) => y.length - x.length), B: back.map(e => toDev(e).normalize('NFC')) };
   };
-  const LEXS = { dev: { PH: PHRASES, W: WORDS, E: ENDINGS }, ta: prepLex(LEX_TA, ENDS.ta), bn: prepLex(LEX_BN, ENDS.bn), te: prepLex(LEX_TE, ENDS.te) };
+  // what an ending took off the word: Tamil -u before a vowel (சந்திப்பு → சந்திப்பில்), -am before -att- (பாலம் → பாலத்தில்)
+  const LEXS = { dev: { PH: PHRASES, W: WORDS, E: ENDINGS, B: [] }, ta: prepLex(LEX_TA, ENDS.ta, ['ு', 'ம்']), bn: prepLex(LEX_BN, ENDS.bn), te: prepLex(LEX_TE, ENDS.te) };
   function word(w, lx = LEXS.dev) {
     if (lx.W.has(w)) return lx.W.get(w);
-    for (const e of lx.E) if (w.endsWith(e) && lx.W.has(w.slice(0, -e.length)) && w.length - e.length >= 2) return lx.W.get(w.slice(0, -e.length));
+    for (const e of lx.E) if (w.endsWith(e) && w.length - e.length >= 2) { const s = w.slice(0, -e.length); for (const x of [s, ...lx.B.map(b => s + b)]) if (lx.W.has(x)) return lx.W.get(x); }
     return null;
   }
   function normalize(text) {
@@ -175,8 +182,10 @@
     for (const [a, b] of lx.PH) t = t.split(a).join(' ' + b + ' ');
     return t.replace(/[\u0900-\u097F]+/g, w => { const x = word(w, lx); return x != null ? ' ' + x + ' ' : roman(w); }).replace(/\s+/g, ' ').trim();
   }
-  // a loose spelling key for matching names typed in another script: consonants only, common swaps merged
-  const skel = (s, lg) => String(s).toLowerCase().replace(lg === 'ta' ? /g|d|b|ch/g : /$^/g, m => ({ g: 'k', d: 't', b: 'p', ch: 's' })[m] || m).replace(/n(?=[bp])/g, 'm').replace(/gy/g, 'j').replace(/ck|c(?!h)/g, 'k').replace(/x/g, 'ksh').replace(/ph/g, 'f').replace(/[aeiouvwyh.\-']/g, '').replace(/(.)\1+/g, '$1').replace(/q/g, 'k').replace(/z/g, 'j');
+  // a loose spelling key for matching names typed in another script: consonants only, common swaps merged. m and n
+  // are one sound here, as vowels are dropped: these scripts write both with one sign (బేగం is Begum, ముకరంజాహి is
+  // Mukharam Jahi), and a vowel one spelling keeps and the other drops moves them ("jimakhana" is Gymkhana)
+  const skel = (s, lg) => String(s).toLowerCase().replace(/tch/g, 'ch').replace(lg === 'ta' ? /g|d|b|ch/g : /$^/g, m => ({ g: 'k', d: 't', b: 'p', ch: 's' })[m] || m).replace(/[mn]/g, 'N').replace(/gy/g, 'j').replace(/ck|c(?!h)/g, 'k').replace(/x/g, 'ksh').replace(/ph/g, 'f').replace(/[aeiouvwyh.\-']/g, '').replace(/(.)\1+/g, '$1').replace(/q/g, 'k').replace(/z/g, 'j');
 
   // ---------- replies ----------
   const TYPE = {

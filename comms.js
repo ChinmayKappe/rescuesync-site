@@ -225,8 +225,27 @@
     const update = /\b(still|now|again|update|more|another|getting|stopped)\b/.test(t);
     const self = /\b(we|we're|were|us|our|me|i'm|im|i am|my|mine)\b/.test(t) && !/\b(my neighbou?rs?)\b/.test(t);
     const voices = /\b(hear (them|people|voices|someone)|shouting|calling out|under the (rubble|debris))\b/.test(t);
-    const breathing = /\b(breath\w*|cough\w*|chest)\b/.test(t);
-    return { lang, self, voices, breathing, type, people, injured, more, estimated, hazard, trend: worse ? 1 : 0, calm: CALM.test(t), floor: floor ? +floor[1] : null, place: loc, kids, elderly, update, words: Object.keys(has).filter(k => has[k]) };
+    const wd = waterDepth(t);
+    const breathing = /\b(breath\w*|cough\w*)\b/.test(t) || /\bchest\b/.test(t.replace(wd ? wd.said : '\u0000', ' '));
+    return { lang, self, voices, breathing, type, people, injured, more, estimated, hazard, trend: worse ? 1 : 0, calm: CALM.test(t), floor: floor ? +floor[1] : null, place: loc, kids, elderly, update, depth: wd ? wd.m : null, depthSaid: wd ? wd.said : null, words: Object.keys(has).filter(k => has[k]) };
+  }
+
+  // how deep the water is, from the way people say it: "knee deep", "up to the waist", "kamar tak paani",
+  // "gudaghabhar paani", "3 feet of water". Body heights are rough adult averages, in metres.
+  const BODY = [[0.15, 'ankles?|takhn\\w*|ghotya\\w*'], [0.5, 'knees?|ghut\\w*|gudagh\\w*|gudgh\\w*|muzhang\\w*|mokal\\w*'],
+    [1.0, 'waist|hips?|kamar|kanbar\\w*|kambar\\w*|ituppu|iduppu|nadumu'], [1.3, 'chest|chhati|chhaati|seene|seena|chaati|maarbu|marbu'],
+    [1.5, 'necks?|shoulders?|gale|galya\\w*|kazhuthu|kaluttu|meda']].map(([m, w]) => [m, new RegExp(
+      `\\b(?:up ?to|till|until|reaching) (?:the |my |our |his |her |their )?(?:${w})\\b|\\b(?:${w})(?:[- ]?(?:deep|high|level)|\\s+(?:tak|bhar|paryant\\w*|alavu|lotu|varai|varaku|level|deep|high))\\b|\\b(?:${w})(?:bhar|paryant)\\b`)]);
+  function waterDepth(t) {
+    let m = t.match(/\b(?:(?:over|above) (?:my |our |the |a |his |her )?heads?|sir (?:ke )?upar|sar se upar|dokyavar\w*)\b/);
+    if (m) return { m: 2, said: m[0] };
+    for (const [d, re] of BODY) if ((m = t.match(re))) return { m: d, said: m[0] };
+    m = t.match(/\b(\d+(?:\.\d+)?) ?(feet|foot|ft|metres?|meters?|m|inch(?:es)?)\b(?: of)? (?:water|deep|paani|pani)\b|\b(?:water|paani|pani) (?:is )?(\d+(?:\.\d+)?) ?(feet|foot|ft|metres?|meters?|m|inch(?:es)?) (?:deep|high)\b/);
+    if (m) {
+      const n = +(m[1] || m[3]), u = m[2] || m[4], v = /^f/.test(u) ? n * 0.3048 : /^i/.test(u) ? n * 0.0254 : n;
+      if (v > 0 && v <= 6) return { m: Math.round(v * 100) / 100, said: m[0] };
+    }
+    return null;
   }
 
   const TYPE_TXT = { fire: 'fire', trapped: 'people trapped', collapse: 'building collapse', flood: 'flooding', accident: 'road accident', medical: 'medical emergency' };

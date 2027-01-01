@@ -62,6 +62,7 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 ### Maps and movement
 - **Nine real cities**: Pune, Mumbai, Delhi, Bengaluru, Chennai, Kolkata, Hyderabad, Kathmandu and Istanbul, with real roads, buildings, rivers, stations and hospitals (Overture Maps / OpenStreetMap).
 - **Road routing** (Dijkstra) around closed roads and flooded bridges; teams drive along the streets.
+- **How a flood or fire could spread**, from the map's real ground heights (NASA SRTM) and every building outline Overture Maps has: the water now and in 10 minutes, the roads under 30 cm of water (close them to vehicles in one click; boats still go), and the buildings a fire nobody is fighting could reach in 10 and 30 minutes. Texts that say how deep the water is ("knee deep", "कमर तक पानी") set the depth. A guide with stated assumptions, not a forecast.
 - **Traffic**: evening rush profile, jams reported by the control room, optional live speeds (TomTom).
 - **GPS tracking** from the responder screen on a phone.
 - **3D walk-throughs** of a hotel fire, an earthquake and a flood (three.js), in a city where no two blocks look alike: glass towers, housing societies with water tanks, old market rows with arched windows, offices, bungalows, sheds, temples and parks, with hills around the city, fire, smoke, spray, dust and rain, and a closing camera tour that revisits every incident and the hospital.
@@ -169,5 +170,6 @@ It is a plain static site, so any static host works:
 - Code: MIT (see `package.json`).
 - three.js: MIT (`public/vendor/three-LICENSE.txt`).
 - Map data: © Overture Maps Foundation and © OpenStreetMap contributors (ODbL); Natural Earth (public domain).
+- Ground heights: Terrain Tiles on AWS Open Data (Mapzen/Tilezen). SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey; Europe terrain data produced using Copernicus data and information funded by the European Union (EU-DEM layers).
 - Live feeds: USGS, GDACS, Open-Meteo and TomTom, under their own terms.
 - Every emergency, team, phone number and message in the scenarios is simulated sample data.

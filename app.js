@@ -187,7 +187,7 @@ function loadCity(city) {
 const streetsFor = sc => sc?.city && DATA.CITIES[sc.city] ? RSCityKit.streets(DATA.CITIES[sc.city]) : STREETS;
 
 // ---------- data source: server when reachable, in-browser engine otherwise ----------
-const ROUTES = { teamStatus: b => `/api/teams/${encodeURIComponent(b.id)}/status`, dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', traffic: '/api/traffic', drill: '/api/drill', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
+const ROUTES = { floodRoads: b => `/api/incidents/${encodeURIComponent(b.id)}/flood-roads`, teamStatus: b => `/api/teams/${encodeURIComponent(b.id)}/status`, dispatch: '/api/dispatch', dispatchAll: '/api/dispatch/all', report: '/api/reports', control: '/api/control', traffic: '/api/traffic', drill: '/api/drill', scenario: '/api/scenario', sms: '/api/sms', smsReply: b => `/api/sms/${encodeURIComponent(b.thread)}/reply` };
 async function act(name, body = {}) {
   try {
     if (name === 'scenario') await loadCity(cityOfKey(body.key));
@@ -210,6 +210,7 @@ async function act(name, body = {}) {
     if (name === 'smsReply') local.smsReply(body.thread, body.text, body.auto ? 'auto' : undefined);
     if (name === 'aiRead') out = local.aiRead(body);
     if (name === 'teamStatus') local.teamStatus(body.id, body.status);
+    if (name === 'floodRoads') out = local.floodRoads(body.id, body.on !== false);
     if (name === 'control' || name === 'scenario' || name === 'drill') scheduleLocal();
     show(local.view());
     return out;
@@ -315,8 +316,30 @@ function renderDetail() {
     <div class="chips">${chips || '<span class="chip ok">Nothing more needed</span>'}${i.assigned.map(t => `<span class="chip">${esc(t.name)}, ${t.status === 'onsite' ? 'on site' : 'ETA ' + t.eta + ' min'}</span>`).join('')}</div>
     <div class="dq"><div><h4>How we heard</h4><div class="hchips">${RSProof.heardChips(i)}</div></div>
     <div><h4>Is it over?</h4>${RSProof.checklist(i)}</div></div>
-    ${i.status === 'open' ? fcast(i) + brk(i.factors) : ''}`;
+    ${i.status === 'open' ? fcast(i) + spreadCard(i) + brk(i.factors) : ''}`;
 }
+// how far a flood or fire could spread, from the map's real ground heights and buildings (public/spread.js)
+const SPREAD_FROM = { assumed: 'assumed from the danger level', SMS: 'from the text', 'field team': 'from the field team' };
+const terrainSource = () => { const p = V && V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city]; return p && p.terrain ? 'Heights: ' + p.terrain.source : ''; };
+const spreadCard = i => {
+  const s = i.spread; if (!s) return '';
+  const key = c => `<i class="key" style="background:${c}"></i>`;
+  if (s.kind === 'flood') {
+    const from = s.said ? `from the text: “${esc(s.said)}”` : SPREAD_FROM[s.from] || 'from ' + esc(s.from);
+    const roads = s.roads.length ? `${s.roads.map(esc).join(', ')}${s.roadCount > s.roads.length ? ` and ${s.roadCount - s.roads.length} more` : ''}` : '';
+    return `<div class="spr"><h4>How far the water could reach</h4>
+      <p>Water about <b>${s.depth} m</b> deep here (${from}). ${key('#2a78b5')}<b>${s.ha} ha</b> under water now${s.growing && s.ha10 > s.ha ? `; ${key('#5aa7dd')}<b>${s.ha10} ha</b> in 10 minutes if it keeps rising` : ''}.
+      ${s.mode === 'river' ? `It follows the ${esc(s.near || 'river')}: this spot is ${s.above} m above it.` : 'Rain water filling the low ground within 200 m.'}</p>
+      ${roads ? `<p>Roads under 30 cm or more of water: ${roads}.${s.roads10.length ? ` In 10 minutes also ${s.roads10.map(esc).join(', ')}.` : ''}</p>
+      <button type="button" class="btn ghost" data-flood="${esc(i.id)}" data-on="${s.closed ? 0 : 1}">${s.closed ? 'Reopen these roads' : 'Close these roads to vehicles'}</button>${s.closed ? ' <span class="muted">Closed: cars and ambulances go round, boats still go.</span>' : ''}` : '<p>No road here is under 30 cm of water yet.</p>'}
+      <p class="note">From the map's ground heights on a 25 m grid, which can be off by several metres, with no rain, drains or river flow. 30 cm of moving water can carry away a small car (US National Weather Service). A guide, not a forecast. ${esc(terrainSource())}</p></div>`;
+  }
+  if (s.fought) return `<div class="spr"><h4>Where the fire could spread</h4><p>A fire crew is at work, so it is not shown spreading.</p></div>`;
+  if (!s.growing) return `<div class="spr"><h4>Where the fire could spread</h4><p>Not getting worse right now.</p></div>`;
+  return `<div class="spr"><h4>Where the fire could spread</h4>
+    <p>If nobody fights it: about ${key('#e8412c')}<b>${s.b10} building${s.b10 === 1 ? '' : 's'}</b> within 10 minutes and ${key('#f59a23')}<b>${s.b30}</b> within 30, going by how closely the buildings around stand.</p>
+    <p class="note">From every building outline Overture Maps has here (with OpenStreetMap). How fast a fire crosses a built-up block is an assumption, not a measurement, and wind and walls are left out.</p></div>`;
+};
 // spread forecast: today's priority next to the priority in 10 minutes if no more help arrives
 const fcast = i => {
   const f = i.forecast; if (!f) return '';
@@ -859,7 +882,11 @@ RSMap.interactive($('map'), e => {
   sel = g ? g.dataset.id : null; selTeam = !g && tm ? tm.dataset.team : null;
   render();
 });
-$('detail').addEventListener('click', e => { if (e.target.closest('[data-close]')) { selTeam = null; sel = null; render(); } });
+$('detail').addEventListener('click', e => {
+  if (e.target.closest('[data-close]')) { selTeam = null; sel = null; render(); }
+  const f = e.target.closest('[data-flood]');
+  if (f) { f.disabled = true; act('floodRoads', { id: f.dataset.flood, on: f.dataset.on === '1' }).then(out => { if (out && out.closed === 0 && f.dataset.on === '1') toast('No road there is deep enough under water to close.'); }); }
+});
 RSMap.interactive($('pickMap'), e => {
   if (!V) return;
   const p = RSMap.toMap($('pickMap'), e);

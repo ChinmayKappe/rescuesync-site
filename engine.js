@@ -38,6 +38,8 @@
   // traffic (public/traffic.js): each road's speed is also multiplied by a factor for the time of day or a live feed;
   // the factors are worked out once per hour of the scenario clock (or when live speeds change)
   const TR = D.TRAFFIC || (typeof RSTraffic !== 'undefined' ? RSTraffic : (typeof require === 'function' ? require('./traffic.js') : null));
+  // spread from real map data (public/spread.js): which ground and roads a flood covers, which cells a fire can reach
+  const SP = D.SPREAD || (typeof RSSpread !== 'undefined' ? RSSpread : (typeof require === 'function' ? require('./spread.js') : null));
   const nowMin = () => (SCENARIOS[S.key]?.start || 0) + S.t;
   const tKey = () => TR && S.traffic ? TR.key(S.traffic, nowMin()) : 'off';
   const tFac = (main, name) => TR && S.traffic ? TR.factor(S.traffic, main, name, nowMin()) : 1;
@@ -528,6 +530,8 @@
       hazard: input.type === 'medical' ? 0 : num(input.hazard, 0, 100, 50),
       src: str(input.src ?? input.source, 40) || 'Unknown',
     };
+    // how deep the water is, when the report says ("waist deep", "3 feet of water"), in metres
+    if (r.type === 'flood' && input.depth != null && input.depth !== '') { r.depth = num(input.depth, 0, 6, null); r.depthSaid = str(input.depthSaid, 40) || null; }
     const area = input.area && [input.area.x, input.area.y, input.area.w, input.area.h].every(Number.isFinite) ? input.area : null;
     r.trend = input.trend != null ? (input.trend > 0 ? 1 : 0) : (r.hazard >= 60 ? 1 : 0);
     S.rev++;
@@ -540,6 +544,7 @@
       if (input.merge === 'max') { twin.people = Math.max(twin.people, r.people); twin.injured = Math.max(twin.injured, r.injured); }
       else { twin.people += r.people; twin.injured += r.injured; }
       twin.hazard = Math.max(twin.hazard, r.hazard);
+      if (r.depth != null && twin.type === 'flood') { twin.depth = r.depth; twin.depthSaid = r.depthSaid; twin.depthFrom = r.src; }   // the latest depth heard
       if (r.src === 'SMS') twin.sms = (twin.sms || 0) + 1;
       if (r.trend > 0) twin.trend = 1;
       twin.sources++;
@@ -548,6 +553,7 @@
       return { id: twin.id, merged: true };
     }
     const i = { ...r, id: 'I' + S.nextId++, reported: S.t, firstHelp: null, status: 'open', sources: 1, hist: [], sms: r.src === 'SMS' ? 1 : 0, heard: [r.src], proof: newProof() };
+    if (r.depth != null) i.depthFrom = r.src;
     S.incidents.push(i);
     log(`New incident ${i.id}: ${i.title} (${r.src}).`, true);
     return { id: i.id, merged: false };
@@ -583,6 +589,10 @@
     const ch = [];
     for (const k of ['people', 'injured', 'hazard']) if (input[k] != null && input[k] !== '') { const v = num(input[k], 0, k === 'hazard' ? 100 : 500, i[k]); if (Math.round(v) !== Math.round(i[k])) ch.push(`${k} ${Math.round(i[k])}→${Math.round(v)}`); i[k] = v; }
     if (input.trend != null) i.trend = input.trend > 0 ? 1 : 0;
+    if (i.type === 'flood' && input.depth != null && input.depth !== '') {
+      const d = Math.round(num(input.depth, 0, 6, i.depth ?? 0) * 10) / 10;
+      if (d !== i.depth) { ch.push(`water ${d} m deep`); i.depth = d; i.depthSaid = null; i.depthFrom = 'field team'; }
+    }
     if (ch.length) log(`${i.id} updated from the field: ${ch.join(', ')}.`, true);
     resolveIfDone(i);
     S.rev++;
@@ -646,6 +656,7 @@
   function resolveIfDone(i) {
     if (i.status !== 'open' || needs(i).length) return;
     i.status = 'resolved'; i.done = S.t;
+    if (S.closures.some(c => c.flood === i.id && c.active)) floodRoads(i.id, false, true);
     { const p = proofOf(i), on = S.teams.filter(t => t.target === i.id && t.status === 'onsite'); p.done = { t: S.t, team: (on.length ? on.map(t => t.name) : p.crew || []).join(', ') || 'Field team', what: [HAZARD_KIND[i.type] === 'fire' && i.type !== 'medical' ? 'fire out' : i.type === 'flood' ? 'water danger over' : null, 'everyone out', p.patients ? 'injured treated' : null].filter(Boolean).join(', ') }; }
     for (const t of S.teams) if (t.target === i.id) { t.status = 'idle'; t.target = null; t.path = []; say(t, C.radio.progress(t, i, 'clear', t.id + i.id)); }
     log(`${i.id} resolved: ${i.title}. Checking before it is closed.`, true);
@@ -718,22 +729,90 @@
   }
 
   // ---------- road closures ----------
-  function setClosure(c, on, note) {
-    let cl = S.closures.find(x => x.id === c.id);
-    if (!cl && on) S.closures.push(cl = { ...c, active: true });
-    else if (cl) cl.active = on;
+  function setClosure(c, on, note) { setClosures([c], on, note); }
+  // close or open several stretches of road at once; teams on the way are re-routed once, after all of them
+  function setClosures(list, on, note, label) {
+    const changed = [];
+    for (const c of list) {
+      let cl = S.closures.find(x => x.id === c.id);
+      if (!cl && on) S.closures.push(cl = { ...c, active: true });
+      else if (cl) cl.active = on;
+      if (cl) changed.push(cl);
+    }
     routeCache = new Map();
+    S.rev++;
     if (note) log(note + '.', true);
     // teams on the way take a new route if theirs is affected
     for (const t of S.teams) {
       if (t.status !== 'enroute' || t.live) continue;
       const i = inc(t.target), old = travel(t.kind, t, t.path), np = route(cls(t), t, i), nm = travel(t.kind, t, np);
-      const blocked = on && cl && !(cl.water && t.kind === 'boat') && t.path.some((p, n) => { const a = n ? t.path[n - 1] : t; return inside(cl, { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2 }); });
-      if (blocked || nm < old - 0.5) {
+      const hit = on && changed.find(cl => !(cl.water && t.kind === 'boat') && t.path.some((p, n) => { const a = n ? t.path[n - 1] : t; return inside(cl, { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2 }); }));
+      if (hit || nm < old - 0.5) {
         t.path = np;
-        if (blocked) say(t, C.radio.reroute(t, cl.label, mainRoad(np), t.id + S.t));
+        if (hit) say(t, C.radio.reroute(t, label || hit.label, mainRoad(np), t.id + S.t));
       }
     }
+  }
+
+  // ---------- spread from real map data ----------
+  // the water now and in 10 minutes for a flood, the cells a fire not being fought can reach in 10 and 30 minutes.
+  // Shown to the control room only: dispatch and scoring do not use it.
+  const spreadCache = new Map();
+  function spreadOf(i) {
+    const pack = cityOf();
+    if (!SP || !pack || i.status !== 'open' || !(i.type === 'flood' || i.type === 'fire' || i.type === 'trapped')) return null;
+    const hz = HAZARD_KIND[i.type], fought = assigned(i).some(t => t.kind === hz && t.status === 'onsite'), growing = i.trend > 0 && !fought;
+    const later = forecast(i, 10).hazard;
+    if (i.type === 'flood') {
+      if (!pack.terrain) return null;
+      const d = SP.depth(i), d10 = SP.depth(i, later), closed = S.closures.some(c => c.flood === i.id && c.active);
+      const key = [i.id, i.x, i.y, d.m.toFixed(2), d10.m.toFixed(2), growing, closed].join('|');
+      if (spreadCache.has(key)) return spreadCache.get(key);
+      const F = SP.flood(pack, i.x, i.y, d.m), R = SP.wetRoads(pack, F);
+      const F2 = growing && d10.m > d.m ? SP.flood(pack, i.x, i.y, d10.m) : F, R2 = F2 === F ? R : SP.wetRoads(pack, F2);
+      const out = { kind: 'flood', mode: F.mode, near: F.near, above: F.above, depth: Math.round(d.m * 10) / 10, depth10: Math.round(d10.m * 10) / 10, from: d.from, said: i.depthSaid || null,
+        ha: Math.round(F.ha * 10) / 10, ha10: Math.round(F2.ha * 10) / 10, roads: R.names.slice(0, 8), roadCount: R.names.length,
+        roads10: R2.names.filter(n => !R.names.includes(n)).slice(0, 6), growing, closed, cut: R.cells.length };
+      spreadCache.set(key, out);
+      return out;
+    }
+    if (!pack.cover) return null;
+    const key = [i.id, i.x, i.y, growing].join('|');
+    if (spreadCache.has(key)) return spreadCache.get(key);
+    let out = { kind: 'fire', growing, fought };
+    if (growing) {
+      const a = SP.fire(pack, i.x, i.y, 10), b = SP.fire(pack, i.x, i.y, 30);
+      out = { ...out, b10: a.buildings, b30: b.buildings, ha10: Math.round(a.ha * 100) / 100, ha30: Math.round(b.ha * 100) / 100 };
+    }
+    spreadCache.set(key, out);
+    return out;
+  }
+  // close (or reopen) the roads under water around a flood to vehicles: boats still go
+  function floodRoads(incId, on, quiet) {
+    const i = inc(incId) || fail('Unknown incident'), pack = cityOf();
+    if (i.type !== 'flood') fail('Only a flood closes roads');
+    if (!on) {
+      const mine = S.closures.filter(c => c.flood === i.id && c.active);
+      if (mine.length) setClosures(mine, false, quiet ? `Roads under water near ${i.title} reopened as the flood is over` : `Roads under water near ${i.title} reopened`);
+      return { closed: 0 };
+    }
+    if (i.status !== 'open') fail('Incident is already resolved');
+    if (!SP || !pack || !pack.terrain) fail('No ground heights for this map');
+    const F = SP.flood(pack, i.x, i.y, SP.depth(i).m), R = SP.wetRoads(pack, F), w = F.cell, cols = Math.round(1000 / w);
+    // join the cut cells of each row into runs, one closed stretch per run
+    const list = [];
+    for (let k = 0; k < R.cells.length; k++) {
+      const c0 = R.cells[k], row = Math.floor(c0 / cols);
+      let c1 = c0;
+      while (k + 1 < R.cells.length && R.cells[k + 1] === c1 + 1 && Math.floor((c1 + 1) / cols) === row) c1 = R.cells[++k];
+      const x = (c0 % cols) * w, y = row * w;
+      list.push({ id: `fl-${i.id}-${c0}`, label: `Water on the road near ${i.title}`, x, y, w: (c1 - c0 + 1) * w, h: w, water: true, hidden: true, flood: i.id });
+    }
+    S.closures.filter(c => c.flood === i.id && c.active && !list.some(l => l.id === c.id)).forEach(c => { c.active = false; });
+    if (!list.length) { log(`${i.id}: no road is under ${SP.DEEP * 100} cm of water here, so none was closed.`, true); S.rev++; return { closed: 0 }; }
+    const names = R.names.slice(0, 3).join(', ') + (R.names.length > 3 ? ` and ${R.names.length - 3} more` : '');
+    setClosures(list, true, `${names || 'Roads'} near ${i.title} closed to vehicles: water ${SP.DEEP * 100} cm or deeper. Boats can still go`, 'water on the road');
+    return { closed: list.length, roads: R.names };
   }
 
   // ---------- hospitals: beds and handovers, from the hospital's own screen ----------
@@ -846,7 +925,7 @@
   // turn what a person told us into an incident (or add it to one we have) and tell them; extra goes after the first line
   function file(th, q, seed, extra) {
     th.pending = null;
-    const r = report({ title: C.title(q), type: q.type, x: q.place.x, y: q.place.y, people: q.people, injured: q.injured, hazard: q.hazard, trend: q.trend, src: th.via || 'SMS', area: q.place.area, merge: 'max', hint: th.msgs.filter(m => m.dir === 'in').map(m => m.text).join(' ') });
+    const r = report({ title: C.title(q), type: q.type, x: q.place.x, y: q.place.y, people: q.people, injured: q.injured, hazard: q.hazard, trend: q.trend, depth: q.depth, depthSaid: q.depthSaid, src: th.via || 'SMS', area: q.place.area, merge: 'max', hint: th.msgs.filter(m => m.dir === 'in').map(m => m.text).join(' ') });
     th.incident = r.id;
     // if a team is already there or on the way, say so in the same message
     // mention the team that matters most to this person: firefighters for a fire, a boat in a flood
@@ -1054,6 +1133,7 @@
         needs: needs(i), unmet: unmet(i), factors: factors(i).map(f => ({ label: f.label, pts: Math.round(f.pts) })),
         assigned: assigned(i).map(t => ({ id: t.id, name: t.name, status: t.status, eta: eta(t, i) })),
         ai: i.ai ? { read: i.ai.read, by: i.ai.by, english: i.ai.english } : null,
+        depth: i.depth ?? null, spread: spreadOf(i),
         heard: i.heard || [i.src], closed: i.closed != null, closedAt: i.closed != null ? fmtClock(sc.start + i.closed) : null,
         times: { reported: i.reported, sent: i.sent ?? null, arrived: i.firstHelp, done: i.done ?? null, closed: i.closed ?? null },
         checks: checks(i).map(c => ({ k: c.k, ok: c.ok, text: c.text, at: c.t != null ? fmtClock(sc.start + c.t) : null })),
@@ -1086,7 +1166,7 @@
 
   return {
     load, restore, step, report, dispatch, dispatchAll, teamStatus, updateIncident, setControl, view,
-    sms, smsReply, aiRead, teamLocation, setClosure, hospitalBeds, handover, setTraffic, drill,
+    sms, smsReply, aiRead, teamLocation, setClosure, floodRoads, hospitalBeds, handover, setTraffic, drill,
     // the map's own place names, for an AI reader to choose from
     placeNames: () => { const pack = cityOf(); return C.placeNames(SCENARIOS[S.key], pack && KIT ? KIT.streets(pack) : ST); },
     etaOf: (teamId, incId) => eta(team(teamId), inc(incId)),

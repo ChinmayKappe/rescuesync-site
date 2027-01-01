@@ -230,16 +230,19 @@
     <radialGradient id="fxDust"><stop offset="0" stop-color="#a58c6c" stop-opacity=".65"/><stop offset="1" stop-color="#a58c6c" stop-opacity="0"/></radialGradient>
     <pattern id="fxBar" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="#d0312d"/></pattern>
     <pattern id="fxWet" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#e8f3fa"/><rect width="6" height="12" fill="#2a78b5"/></pattern>
+    <pattern id="fxWetS" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#e8f3fa"/><rect width="1.5" height="3" fill="#1d5f93"/></pattern>
   </defs>`;
 
   // the hazard drawn under each open incident: fire glow and smoke, flood water, collapse dust, accident lights
   function fx(i) {
     const k = i.type, h = i.hazard / 100, x = i.x, y = i.y;
     if (k === 'fire' || k === 'trapped') {
-      const r = 16 + h * 46, sm = (n, dx, dy, rr, d) => `<circle class="fx-smoke" style="animation-delay:${d}s" cx="${x + dx}" cy="${y + dy}" r="${rr}" fill="url(#fxSmoke)"/>`;
+      // smaller where the map shows the real ground the fire could reach (spread below)
+      const r = i.spread && i.spread.kind === 'fire' && i.spread.growing ? 10 + h * 18 : 16 + h * 46, sm = (n, dx, dy, rr, d) => `<circle class="fx-smoke" style="animation-delay:${d}s" cx="${x + dx}" cy="${y + dy}" r="${rr}" fill="url(#fxSmoke)"/>`;
       return `<g class="fx">${h > .05 ? sm(0, 14, -28, r * .9, 0) + sm(1, 30, -52, r * 1.05, 1.3) + sm(2, 46, -74, r * 1.2, 2.6) : ''}<circle class="fx-fire" cx="${x}" cy="${y}" r="${r}" fill="url(#fxFire)"/></g>`;
     }
-    if (k === 'flood') return `<g class="fx"><ellipse cx="${x}" cy="${y + 4}" rx="${34 + h * 70}" ry="${26 + h * 52}" fill="url(#fxWater)"/><ellipse class="fx-ripple" cx="${x}" cy="${y + 4}" rx="${24 + h * 40}" ry="${18 + h * 30}" fill="none" stroke="#2a78b5" stroke-width="2"/></g>`;
+    // on a real city map the water itself is drawn from the ground heights (spread below), so only the ripple shows
+    if (k === 'flood') return `<g class="fx">${i.spread && i.spread.kind === 'flood' ? '' : `<ellipse cx="${x}" cy="${y + 4}" rx="${34 + h * 70}" ry="${26 + h * 52}" fill="url(#fxWater)"/>`}<ellipse class="fx-ripple" cx="${x}" cy="${y + 4}" rx="${24 + h * 40}" ry="${18 + h * 30}" fill="none" stroke="#2a78b5" stroke-width="2"/></g>`;
     if (k === 'collapse') {
       let rub = ''; for (let n = 0; n < 7; n++) { const a = n * 2.4, d = 12 + (n * 7) % 16; rub += `<rect x="${x + Math.cos(a) * d - 3}" y="${y + Math.sin(a) * d - 2}" width="${5 + n % 3 * 2}" height="${4 + n % 2 * 2}" transform="rotate(${n * 37} ${x + Math.cos(a) * d} ${y + Math.sin(a) * d})" fill="#7a6a58" opacity=".85"/>`; }
       return `<g class="fx"><circle class="fx-dust" cx="${x}" cy="${y}" r="${22 + h * 40}" fill="url(#fxDust)"/>${rub}</g>`;
@@ -256,6 +259,48 @@
         <circle cx="${cx}" cy="${cy}" r="11" fill="${c.water ? '#2a78b5' : '#d0312d'}" stroke="#fff" stroke-width="2.5"/><rect x="${cx - 6}" y="${cy - 2}" width="12" height="4" rx="1" fill="#fff"/></g>`;
     }).join('');
   }
+  // how a flood or fire could spread (public/spread.js), for the control room: water now in blue, the extra water in
+  // 10 minutes lighter; for a fire, the ground it could reach in 10 minutes in red and in 30 in orange, with the
+  // buildings there outlined. Worked out here from the same numbers the engine shows, and kept until they change.
+  const spreadMemo = new Map();
+  function spread(V) {
+    const SP = self.RSSpread, pack = V.scenario && V.scenario.city && self.RS_CITIES && self.RS_CITIES[V.scenario.city];
+    if (!SP || !pack) return '';
+    let h = '';
+    for (const i of V.incidents) {
+      const s = i.status === 'open' && i.spread;
+      if (!s || (s.kind === 'fire' && !s.growing)) continue;
+      const k = [pack.key, i.id, i.x, i.y, s.kind, s.depth, s.depth10, s.growing, s.closed].join('|');
+      if (!spreadMemo.has(k)) { if (spreadMemo.size > 60) spreadMemo.clear(); spreadMemo.set(k, spreadSvg(SP, pack, i, s)); }
+      h += spreadMemo.get(k);
+    }
+    return h;
+  }
+  const runsD = (runs, w) => runs.map(([r, a, b]) => `M${a * w} ${r * w}h${(b - a + 1) * w}v${w}h${-(b - a + 1) * w}Z`).join('');
+  function spreadSvg(SP, pack, i, s) {
+    if (s.kind === 'flood') {
+      const F = SP.flood(pack, i.x, i.y, s.depth), w = F.cell;
+      let h = '';
+      if (s.growing && s.depth10 > s.depth) {
+        const F2 = SP.flood(pack, i.x, i.y, s.depth10), now = new Set(F.runs.map(r => r.join(',')));
+        h += `<path d="${runsD(F2.runs.filter(r => !now.has(r.join(','))), w)}" fill="#5aa7dd" opacity=".28"/>`;
+      }
+      h += `<path d="${runsD(F.runs, w)}" fill="#2a78b5" opacity=".42"/>`;
+      if (s.closed) {
+        const R = SP.wetRoads(pack, F), cols = Math.round(1000 / w);
+        h += `<path d="${R.cells.map(c => `M${(c % cols) * w} ${Math.floor(c / cols) * w}h${w}v${w}h${-w}Z`).join('')}" fill="url(#fxWetS)" opacity=".85"/>`;
+      }
+      return `<g class="spread" pointer-events="none"><title>${esc(i.title)}: water ${s.depth} m deep here</title>${h}</g>`;
+    }
+    const A = SP.fire(pack, i.x, i.y, 30), w = A.cell, cols = Math.round(1000 / w);
+    const near = A.cells.filter(c => c[1] <= 10).map(c => c[0]), far = A.cells.filter(c => c[1] > 10).map(c => c[0]);
+    const sq = cs => cs.map(c => `M${(c % cols) * w} ${Math.floor(c / cols) * w}h${w}v${w}h${-w}Z`).join('');
+    const bd = list => list.map(n => { const b = pack.buildings[n], P = b.length % 2 ? b.slice(0, -1) : b; let d = ''; for (let q = 0; q < P.length; q += 2) d += (q ? 'L' : 'M') + P[q] + ' ' + P[q + 1]; return d + 'Z'; }).join('');
+    const bNear = SP.outlinesIn(pack, near, w), bFar = SP.outlinesIn(pack, far, w);
+    return `<g class="spread" pointer-events="none"><path d="${sq(far)}" fill="#f59a23" opacity=".22"/><path d="${sq(near)}" fill="#e8412c" opacity=".3"/>` +
+      `<path d="${bd(bFar)}" fill="#f59a23" fill-opacity=".35" stroke="#c46a00" stroke-width="1.2"/><path d="${bd(bNear)}" fill="#e8412c" fill-opacity=".45" stroke="#a3200f" stroke-width="1.2"/></g>`;
+  }
+
   // roads slowed by a live feed or a reported jam: red when crawling (under 40% of normal speed), orange when slow
   let jamKey = '', jamSvg = '';
   function jams(V) {
@@ -334,7 +379,7 @@
       if (place && !(i && i.status === 'open')) h += `<g><circle cx="${place.x}" cy="${place.y}" r="16" fill="#c8371e33" stroke="#c8371e" stroke-width="4" stroke-dasharray="5 4"/><path d="M${place.x - 26} ${place.y}h52M${place.x} ${place.y - 26}v52" stroke="#c8371e" stroke-width="3"/></g>`;
       return h;
     }
-    let h = DEFS + base(V.key, V.scenario, V.hospitals) + jams(V) + closures(V);
+    let h = DEFS + base(V.key, V.scenario, V.hospitals) + (pick ? '' : spread(V)) + jams(V) + closures(V);
     if (!pick) h += V.incidents.filter(i => i.status === 'open').map(fx).join('') + routes(V);
     h += resolved(V);
     if (!pick) for (const t of V.teams) { const p = spot(V, t); h += `<g transform="translate(${p.x} ${p.y})" opacity="${focus && focus !== t.id ? .55 : 1}">${teamBadge(t, V.kinds, t.status === 'idle' || focus === t.id, focus === t.id)}</g>`; }
@@ -376,7 +421,7 @@
     function update(V, o = {}) {
       opts = o;
       if (key !== V.key) { L.base.innerHTML = base(V.key, V.scenario, V.hospitals, liveOpts.detail); prev = null; key = V.key; }
-      L.fx.innerHTML = jams(V) + closures(V) + V.incidents.filter(i => i.status === 'open').map(fx).join('');
+      L.fx.innerHTML = (liveOpts.spread === false ? '' : spread(V)) + jams(V) + closures(V) + V.incidents.filter(i => i.status === 'open').map(fx).join('');
       L.trails.innerHTML = o.trails === false ? '' : trails(V);
       L.routes.innerHTML = routes(V);
       L.done.innerHTML = resolved(V);

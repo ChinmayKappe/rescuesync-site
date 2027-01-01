@@ -98,7 +98,7 @@
   });
 
   // ---------- 3. tap a spot, pick what happens ----------
-  const live = RSMap.live($('kdMap'), { detail: true });
+  const live = RSMap.live($('kdMap'), { detail: true, spread: false });
   RSMap.interactive($('kdMap'), e => {
     if (!city || !V) return;
     const p = RSMap.toMap($('kdMap'), e);

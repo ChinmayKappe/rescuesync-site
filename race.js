@@ -25,7 +25,7 @@
   $('raceReset').addEventListener('click', () => { if (!trial) prep(); });
   $('raceEnd').addEventListener('click', () => { $('raceEnd').hidden = true; });
 
-  const maps = { a: RSMap.live($('raceMapA')), b: RSMap.live($('raceMapB')) };
+  const maps = { a: RSMap.live($('raceMapA'), { spread: false }), b: RSMap.live($('raceMapB'), { spread: false }) };
   RSMap.interactive($('raceMapA'), e => {
     if (!run || rival !== 'human') return;
     const g = e.target.closest('.inc'); run.pick = g ? g.dataset.id : null; draw(); teamPicker();

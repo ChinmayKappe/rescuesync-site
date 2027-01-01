@@ -98,6 +98,25 @@
       <small>person-minutes waiting · ${crit}</small></div>`;
   }).join('');
 
+  // ---- next version of the dispatch rule (experiments/travel.js), held-out test ----
+  if (R.next && $('rnext')) {
+    const rows = [['town', 'Practice town'], ['cities', 'Five real cities']].filter(([k]) => R.next[k]);
+    const mx = Math.max(...rows.flatMap(([k]) => ['smart', 'next', 'nearest'].map(p => R.next[k].all[p].exposure)));
+    $('rnextBars').innerHTML = rows.map(([k, l]) => {
+      const a = R.next[k].all;
+      return `<div class="sm"><span>${l}</span><span class="sm-t"><i class="b" style="width:${a.smart.exposure / mx * 100}%"></i><i class="a" style="width:${a.next.exposure / mx * 100}%"></i></span><em>${Math.round(a.next.exposure).toLocaleString('en-IN')}<small>was ${Math.round(a.smart.exposure).toLocaleString('en-IN')}</small></em></div>`;
+    }).join('');
+    const t = R.next.town, c = R.next.cities, q = R.nextNamed?.quake;
+    const drop = k => f1((1 - R.next[k].all.next.exposure / R.next[k].all.smart.exposure) * 100);
+    $('rnextFoot').innerHTML = `<i class="key b"></i>RescueSync now <i class="key a"></i>next version · total person-minutes waiting, shorter is better. ` +
+      `Waiting fell by ${drop('town')}% in the practice town (p ${t.vs.smart.exposure.p}) and ${drop('cities')}% on real roads (p ${c.vs.smart.exposure.p}). ` +
+      `Time to critical emergencies did not change (${f1(t.all.next.criticalResponse)} vs ${f1(t.all.smart.criticalResponse)} min, p ${t.vs.smart.criticalResponse.p}; ${f1(c.all.next.criticalResponse)} vs ${f1(c.all.smart.criticalResponse)} min, p ${c.vs.smart.criticalResponse.p}). ` +
+      `Nearest-first still waits less (${Math.round(t.all.nearest.exposure).toLocaleString('en-IN')} and ${Math.round(c.all.nearest.exposure).toLocaleString('en-IN')}) but is slower to critical emergencies. ` +
+      (q ? `In the scripted earthquake the next version reached critical emergencies ${f1(q.next.criticalResponse)} min after the report instead of ${f1(q.smart.criticalResponse)}, so it is not the default yet. ` : '') +
+      'Try it on the Race page.';
+    $('rnext').hidden = $('rnextH').hidden = false;
+  }
+
   // ---- significance: one plain chip, details on hover ----
   const det = ['fcfs', 'optimal', 'priority', 'nearest'].map(p => `vs ${NAME[p]}: waiting p ${R.vs[p].exposure.wilcoxon.p}, critical p ${R.vs[p].criticalResponse.wilcoxon.p}`).join('\n');
   $('rsig').innerHTML = `<span class="chip ok" title="Wilcoxon signed-rank test on the 200 paired runs\n${det}">Differences are statistically significant (p &lt; 0.01)</span>`;

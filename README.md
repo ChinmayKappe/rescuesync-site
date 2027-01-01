@@ -88,8 +88,9 @@ The coordinator stays in control: approve one dispatch, approve all, or turn on 
 ### Practice and evaluation
 - **Practice drill** anyone can follow, in Pune or Mumbai: pick the city on the map of India, the map flies into a detailed street map (neighbourhoods, fire and police stations, railway stations, landmarks), tap a spot, choose what happens, and watch seven explained steps. The chat reads like a real conversation with the control room, with safety advice for each kind of emergency, and the **drill report** (HTML, printable) gives the timeline, every team's route and drive time, how long each stage took and the whole conversation.
 - **Mock drill kit** for a real drill with phones, and a **user study kit** (consent, balanced trials, System Usability Scale).
-- **Race page**: RescueSync against first-come-first-served, nearest-first and other methods on the same disaster.
+- **Race page**: RescueSync against first-come-first-served, nearest-first, the next version in testing and other methods on the same disaster.
 - **Experiment**: six methods on 200 random scenarios and on real city roads, with 95% confidence intervals and significance tests.
+- **Next version in testing**: a dispatch rule that counts only the people each kind of team can help. On 400 held-out simulated disasters it cut total waiting by 1.3–1.4% (p < 0.01) with no significant change in time to critical emergencies; it is not the default yet and can be raced on the Race page.
 
 ### Everywhere
 - English, Hindi and Marathi interface; light and dark theme; larger text; guided tour.

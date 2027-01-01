@@ -349,11 +349,51 @@
   //   optimal  each round, the assignment of free teams that minimises urgency-weighted arrival time (Hungarian method)
   //   nearest  each free team goes to the closest incident that needs its kind
   //   fcfs     incidents served in the order they were reported
-  const POLICY = hooks.policy || 'smart';
+  //   tiered   (experiment) critical incidents (score 60 or more) by value per minute, then the rest nearest-first
+  //   wspt     (experiment) people helped per minute of team time, ignoring the score (Smith's rule)
+  //   next     RescueSync next (experiments/travel.js): smart, but a team's value counts only the people that kind of
+  //            team can help (4 points each), and an idle team is not sent far when a busy team nearby will get
+  //            there at least a minute sooner. Chosen on separate tuning scenarios; not yet the default.
+  const POLICY = hooks.policy || 'smart', NEXT = POLICY === 'next';
   // value of sending a team: urgency plus 2 points per person waiting, divided by the drive. LAMBDA sets how strongly
   // travel time counts; 1 was chosen on separate tuning scenarios, 0 ignores travel, large values approach nearest-first.
   const LAMBDA = hooks.lambda ?? 1;
-  const value = (i, e) => (urgency(i) + 2 * (i.people + i.injured)) / Math.pow(e + 3, LAMBDA);
+  // TEAM_TIME (experiment, off by default) also counts the minutes the team will spend on site, so a team is not
+  // tied up on a long job when it could finish several short ones nearby: value per minute of the team's time
+  const TEAM_TIME = hooks.teamTime ?? 0;
+  // minutes a team of kind k is expected to spend at incident i, from the same rates the simulation uses
+  function serviceMin(i, k) {
+    const hz = HAZARD_KIND[i.type], pk = i.type === 'flood' ? 'boat' : 'rescue';
+    let m = 0;
+    if (k === hz) m = Math.max(m, Math.max(0, i.hazard - 5) / 6);
+    if (k === pk) m = Math.max(m, i.people / ((i.people > 10 ? 2 : 1) * (i.hazard > 70 ? 0.5 : 1)));
+    if (k === 'medical') m = Math.max(m, i.injured / ((i.injured > 6 ? 2 : 1) * 0.7));
+    return m;
+  }
+  // people a team of kind k helps directly: rescuers and boats take people out, medics treat the injured
+  const helped = (i, k) => k === 'medical' ? i.injured : k === (i.type === 'flood' ? 'boat' : 'rescue') ? i.people : 0.5 * (i.people + i.injured);
+  // KIND_AWARE (experiment, off by default): the people term counts only the people this kind of team can help,
+  // KIND_AWARE points each, instead of 2 points for everyone at the incident
+  const KIND_AWARE = hooks.kindAware ?? (NEXT ? 4 : 0), U_SCALE = hooks.urgencyScale ?? 1;
+  // ADDITIVE (experiment, off by default): value minus ADDITIVE points per minute of driving, instead of a ratio
+  const ADDITIVE = hooks.additive ?? 0;
+  const benefit = (i, k) => U_SCALE * urgency(i) + (KIND_AWARE && k ? KIND_AWARE * helped(i, k) : 2 * (i.people + i.injured));
+  const value = (i, e, k) => ADDITIVE ? benefit(i, k) - ADDITIVE * e
+    : benefit(i, k) / Math.pow(e + 3 + (TEAM_TIME && k ? TEAM_TIME * serviceMin(i, k) : 0), LAMBDA);
+  // LOOKAHEAD (experiment, off by default): before sending an idle team far, check whether a team of the same kind
+  // that is busy nearby will finish and get there at least LOOKAHEAD minutes sooner; if so, wait for it and keep the
+  // idle team free. Finishing time comes from serviceMin at the incident the busy team is working on.
+  const LOOKAHEAD = hooks.lookahead ?? (NEXT ? 1 : 0);
+  function soonest(i, k) {
+    let best = Infinity, who = null;
+    for (const t of S.teams) {
+      if (t.kind !== k || t.status !== 'onsite' || !t.target || t.target === i.id) continue;
+      const at = inc(t.target); if (!at) continue;
+      const m = serviceMin(at, k) + etaMin(t, i);
+      if (m < best) { best = m; who = t; }
+    }
+    return { m: best, t: who };
+  }
   const slotsOf = list => list.flatMap(i => unmet(i).map(k => ({ i, k })));
   function hungarian(cost) {          // square matrix, returns column chosen for each row (minimum total cost)
     const n = cost.length, INF = 1e18, u = Array(n + 1).fill(0), v = Array(n + 1).fill(0), p = Array(n + 1).fill(0), way = Array(n + 1).fill(0);
@@ -374,6 +414,7 @@
     const ans = Array(n); for (let j = 1; j <= n; j++) ans[p[j] - 1] = j - 1; return ans;
   }
   function assign(policy) {
+    if (policy === 'next') policy = 'smart';           // the same greedy, with the value and look-ahead set above
     const free = S.teams.filter(t => t.status === 'idle'), out = [];
     const open = openInc();
     if (policy === 'priority' || policy === 'fcfs') {
@@ -398,11 +439,27 @@
       slots.forEach((x, a) => { const b = pick[a]; if (b < free.length && free[b].kind === x.k) out.push({ type: 'send', i: x.i, t: free[b], eta: eta(free[b], x.i), k: x.k }); else out.push({ type: 'open', ...x }); });
       return out.sort((a, b) => score(b.i) - score(a.i));
     }
-    // smart and nearest: greedy over (team, need) pairs
-    const pairs = [];
+    if (policy === 'smart' && hooks.global) {
+      // (experiment) the assignment of free teams that maximises the total value, instead of greedy pairs
+      const n = Math.max(slots.length, free.length), BIG = 1e6;
+      const V = slots.map(x => free.map(t => t.kind === x.k ? value(x.i, eta(t, x.i), x.k) : null));
+      const top = Math.max(1, ...V.flat().filter(v => v != null));
+      const cost = Array.from({ length: n }, (_, a) => Array.from({ length: n }, (_, b) => a >= slots.length || b >= free.length ? top : V[a][b] == null ? BIG : top - V[a][b]));
+      const pick = hungarian(cost);
+      slots.forEach((x, a) => { const b = pick[a]; if (b < free.length && V[a][b] != null) out.push({ type: 'send', i: x.i, t: free[b], eta: eta(free[b], x.i), k: x.k }); else out.push({ type: 'open', ...x }); });
+      return out.sort((a, b) => urgency(b.i) - urgency(a.i));
+    }
+    // smart, nearest and the experiments: greedy over (team, need) pairs
+    const pairs = [], crit = new Set(policy === 'tiered' ? open.filter(i => score(i) >= 60).map(i => i.id) : []);
+    const soon = LOOKAHEAD && policy === 'smart' ? slots.map(x => soonest(x.i, x.k).m) : null;
     slots.forEach((x, n) => { for (const t of free) if (t.kind === x.k) {
       const e = eta(t, x.i);
-      pairs.push({ n, t, eta: e, val: policy === 'nearest' ? -e : value(x.i, e) });
+      if (soon && soon[n] + LOOKAHEAD <= e) continue;          // a busy team nearby will get there sooner
+      const val = policy === 'nearest' ? -e
+        : policy === 'wspt' ? (helped(x.i, x.k) + 0.5) / (e + 1 + serviceMin(x.i, x.k))
+        : policy === 'tiered' ? (crit.has(x.i.id) ? 1e6 + value(x.i, e, x.k) : -e)
+        : value(x.i, e, x.k);
+      pairs.push({ n, t, eta: e, val });
     } });
     pairs.sort((a, b) => b.val - a.val || score(slots[b.n].i) - score(slots[a.n].i));
     const usedT = new Set(), usedS = new Set();
@@ -418,7 +475,7 @@
     const recs = assign(POLICY), taken = new Set(recs.filter(r => r.t).map(r => r.t.id));
     return recs.map(r => {
       if (r.type !== 'open') return r;
-      if (POLICY !== 'smart' && POLICY !== 'priority') return { type: 'gap', i: r.i, k: r.k };
+      if (POLICY !== 'smart' && POLICY !== 'priority' && POLICY !== 'tiered' && !NEXT) return { type: 'gap', i: r.i, k: r.k };
       const si = score(r.i);
       let pull = null;
       for (const t of S.teams) {
@@ -439,8 +496,9 @@
     if (i.trend > 0) bits.push('getting worse');
     if (i.firstHelp == null && S.t - i.reported >= 3) bits.push(`no help for ${S.t - i.reported} min`);
     const f = forecast(i);
-    if (POLICY === 'smart' && f.score - score(i) >= 8) bits.push(`will reach ${f.score} in 10 min`);
-    if (r.type === 'send') bits.push(POLICY === 'smart' ? `best ${KINDS[r.k].label.toLowerCase()} team for the drive (${r.eta} min)` : `quickest free ${KINDS[r.k].label.toLowerCase()} team by road`);
+    if ((POLICY === 'smart' || NEXT) && f.score - score(i) >= 8) bits.push(`will reach ${f.score} in 10 min`);
+    if (r.type === 'send') bits.push(POLICY === 'smart' || NEXT ? `best ${KINDS[r.k].label.toLowerCase()} team for the drive (${r.eta} min)` : `quickest free ${KINDS[r.k].label.toLowerCase()} team by road`);
+    if (r.type === 'gap' && LOOKAHEAD) { const w = soonest(i, r.k); if (w.t && w.m < 60) bits.push(`${w.t.name} finishes nearby and should get there in about ${Math.ceil(w.m)} min`); }
     if (r.type === 'redirect') bits.push(`pull from ${r.from.id}, which is less urgent (${rawScore(r.from)} without teams)`);
     return bits.join(' · ');
   }

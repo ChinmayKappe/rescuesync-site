@@ -687,6 +687,7 @@
           <button type="button" class="pk" data-r="fcfs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg>First come, first served</button>
           <button type="button" class="pk" data-r="nearest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>Nearest first</button>
           <button type="button" class="pk" data-r="priority"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/></svg>RescueSync v1</button>
+          <button type="button" class="pk" data-r="next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>RescueSync next</button>
         </div></div></div>
       <div class="rs-step"><span class="rs-n">3</span><div><b>Go</b>
         <div class="pickrow">
@@ -806,6 +807,16 @@
         <p class="rc-sub">Two sets of 30 new messages in Indian scripts, on real streets, each checked once after the reader was finished. Fully right means type, place and head count.</p>
         <div class="smbars"><div class="sm"><span>मराठी Marathi</span><span class="sm-t"><i class="a" style="width:100%;height:24px;top:0"></i></span><em>10 of 10<small>fully right</small></em></div><div class="sm"><span>বাংলা Bengali</span><span class="sm-t"><i class="a" style="width:90%;height:24px;top:0"></i></span><em>9 of 10<small>fully right</small></em></div><div class="sm"><span>हिन्दी Hindi</span><span class="sm-t"><i class="a" style="width:80%;height:24px;top:0"></i></span><em>8 of 10<small>fully right</small></em></div><div class="sm"><span>ગુજરાતી Gujarati</span><span class="sm-t"><i class="a" style="width:70%;height:24px;top:0"></i></span><em>7 of 10<small>fully right</small></em></div><div class="sm"><span>தமிழ் Tamil</span><span class="sm-t"><i class="a" style="width:60%;height:24px;top:0"></i></span><em>6 of 10<small>fully right</small></em></div><div class="sm"><span>తెలుగు Telugu</span><span class="sm-t"><i class="a" style="width:50%;height:24px;top:0"></i></span><em>5 of 10<small>fully right</small></em></div></div>
         <p class="rc-foot">Type of emergency right in 56 of 60 · street found in 50 of 60. When no street is found, RescueSync asks the sender.</p>
+      </div>
+    </div>
+
+    <h2 class="rnext-h" id="rnextH" hidden>What we are working on next</h2>
+    <div class="rgrid" id="rnext" hidden>
+      <div class="rcard">
+        <h2>Counting only the people each team can help</h2>
+        <p class="rc-sub">In the tests above, nearest-first had the least total waiting. The next version of RescueSync counts only the people a team can help (injured for ambulances, people at risk for rescue teams and boats) and waits for a busy team finishing nearby instead of sending one from across town. Chosen on separate practice scenarios, then tested once on the same 400 disasters as above.</p>
+        <div class="smbars" id="rnextBars"></div>
+        <p class="rc-foot" id="rnextFoot"></p>
       </div>
     </div>
   </div>

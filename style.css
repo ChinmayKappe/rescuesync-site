@@ -620,6 +620,7 @@ output{font-weight:700;color:var(--acc)}
 .rc-foot{color:var(--muted);font-size:14px;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .seg.big button{min-height:44px;padding:0 16px;font-size:16px}
 .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.rgrid .rcard{margin-bottom:18px}
+.rnext-h{font-size:22px;margin:30px 0 14px;letter-spacing:-.01em}
 .rbars{display:grid;gap:12px}
 .rbar{display:grid;grid-template-columns:minmax(150px,240px) 1fr 120px;gap:14px;align-items:center;font-size:16px}
 .rbar .rbn{font-weight:500}.rbar.us .rbn{font-weight:800;color:var(--acc)}

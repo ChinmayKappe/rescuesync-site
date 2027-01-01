@@ -11,6 +11,7 @@
     fcfs: { name: 'First come, first served', sub: 'Helps in the order calls came in' },
     nearest: { name: 'Nearest first', sub: 'Each team goes to the closest emergency' },
     priority: { name: 'RescueSync v1', sub: 'Most urgent first, ignores drive time' },
+    next: { name: 'RescueSync next', sub: 'Counts only the people each team can help (in testing)' },
   };
   const KIND_IC = { fire: 'F', rescue: 'R', medical: '+', boat: 'B' };
   let key = 'hotel', rival = 'human', speed = 1, run = null;

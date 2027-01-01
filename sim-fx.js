@@ -282,7 +282,7 @@
         if (str < 0.01 || d >= 1.0) { gl_FragColor = vec4(0.0); return; }
         vec3 P = vpos(vUv, d), N = normalize(ns.xyz * 2.0 - 1.0), V = normalize(P), R = normalize(reflect(V, N));
         float fres = 0.18 + 0.82 * pow(1.0 - max(dot(-V, N), 0.0), 4.0);
-        float stepL = uMax / 64.0; vec3 pos = P + N * 0.03 + R * stepL * hash(gl_FragCoord.xy + uTime);
+        float stepL = uMax / 64.0; vec3 pos = P + N * 0.03 + R * stepL * (0.5 + 0.5 * hash(gl_FragCoord.xy));
         vec2 huv = vec2(-1.0); vec3 hp = pos;
         for (int i = 0; i < 40; i++) {
           vec3 prev = pos; pos += R * stepL; stepL *= 1.07;
@@ -319,7 +319,7 @@
         gl_FragColor = vec4(s, 1.0); }`);
     const compMat = SM({
       tColor: { value: color.texture }, tSSR: { value: ssr.texture }, tStreak: { value: st[0].texture }, tBloom: { value: bl[0].texture },
-      uSSR: { value: 1 }, uStreak: { value: 1 }, uBloom: { value: .5 }, uCA: { value: .01 }, uVig: { value: .5 }, uGrain: { value: .03 }, uBars: { value: 0 },
+      uSSR: { value: 1 }, uStreak: { value: 1 }, uBloom: { value: .5 }, uCA: { value: .0012 }, uVig: { value: .36 }, uGrain: { value: .01 }, uBars: { value: 0 },
       uTime: { value: 0 }, uTint: { value: new THREE.Color(.42, .66, 1.4) }, uLens: { value: 1 }, uHDR: { value: hdr ? 1 : 0 }, uExposure: { value: 1.1 },
     }, `uniform sampler2D tColor, tSSR, tStreak, tBloom; uniform float uSSR, uStreak, uBloom, uCA, uVig, uGrain, uBars, uTime, uLens, uHDR, uExposure; uniform vec3 uTint; varying vec2 vUv;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -404,7 +404,7 @@
       }
       const u = compMat.uniforms;
       u.uLens.value = P.lens ? 1 : 0; u.uTime.value = t % 10; u.uExposure.value = o.exposure ?? 1.1;
-      u.uStreak.value = o.streak ?? 1; u.uBloom.value = o.bloom ?? .5; u.uBars.value = o.bars ?? 0; u.uGrain.value = o.grain ?? .03;
+      u.uStreak.value = o.streak ?? 1; u.uBloom.value = o.bloom ?? .5; u.uBars.value = o.bars ?? 0; u.uGrain.value = o.grain ?? .01;
       pass(compMat, null);
     };
     return P;

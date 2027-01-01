@@ -353,7 +353,7 @@
   let rails = [];
   function setupStory() {
     N = S.steps.length;
-    story.style.height = (N * 100) + 'vh';
+    story.style.height = (N * 70 + 30) + 'vh';           // about two-thirds of a screen of scrolling per step
     $('simTitle').textContent = S.title; $('simLede').textContent = S.lede + ' Scroll down to move through each step, scroll up to rewind, or press Play.';
     $('rail').innerHTML = S.steps.map((st, k) => `<li><button type="button" data-k="${k}" aria-label="Step ${k + 1}: ${st[0]}" title="${st[0]}"></button></li>`).join('');
     rails = [...$('rail').querySelectorAll('button')];
@@ -429,7 +429,8 @@
     renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
-    camera = new THREE.PerspectiveCamera(42, 1, .5, 1400);
+    camera = new THREE.PerspectiveCamera(42, 1, .5, 1000);
+    B.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
     // cinematic effects (screen-space reflections and the anamorphic lens) need the effects module and WebGL 2 or a fallback
     if (window.RSFX && !/simfx=off/.test(QS)) { try { post = RSFX.Post(THREE, renderer, { hdr: !/simfx=ldr/.test(QS) }); } catch (e) { post = null; } }
     syncFxBtn();
@@ -477,7 +478,7 @@
       g.fillStyle = glass ? (((i * 3 + j) % 4) ? glass : '#c9d6df') : on ? (((i + j) % 3) ? '#f6d68c' : '#fbe7b0') : '#1d1a26';
       g.fillRect(i * cw + cw * .2, j * rh + rh * .22, cw * .6, rh * .5);
     }
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = B.aniso || 1;
     if (!glass && lit > 0) {          // the same windows, lit ones only, on black: the emissive map that makes them glow at night
       const e = document.createElement('canvas'); e.width = 128; e.height = 256; const ge = e.getContext('2d');
       ge.fillStyle = '#000'; ge.fillRect(0, 0, 128, 256);
@@ -673,6 +674,19 @@
   }
   function city(xs, zs, skip, seed, tall, day) {
     B.roads(xs, zs);
+    if (window.RSCity) {
+      // varied buildings from one shared atlas: flats, old town rows, offices, glass towers, houses, sheds, parks
+      const C = RSCity.build(THREE, { xs, zs, skip, seed, tall, day, night: B.night, glow: B.glow, aniso: B.aniso || 1, hi: innerWidth > 700, cbd: B.cbd });
+      C.meshes.forEach(m => scene.add(m));
+      C.occ.forEach(m => B.occ(m));
+      RSCity.props(THREE, { night: B.night, glow: B.glow }, C).forEach(m => scene.add(m));
+      if (C.beacons.length) {
+        const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(.22, 8, 6), B.basic(new THREE.Color(0xff2a1a).multiplyScalar(B.glow > 1 ? 5 : 1)), C.beacons.length);
+        C.beacons.forEach((p, i) => bm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...p)));
+        bm.userData.noOcc = true; bm.userData.noGB = true; scene.add(bm); B.R.beacons = bm;
+      }
+      return;
+    }
     const rand = seeded(seed), tex = day ? [B.windows(0, 4, 8, '#c9bfae', '#4f6577'), B.windows(0, 3, 6, '#a7a39c', '#41576a'), B.windows(0, 5, 10, '#d8cfc0', '#587083'), B.windows(0, 4, 6, '#b5a48c', '#46596b')] : [B.windows(.35), B.windows(.55, 3, 6, '#3f3a4a'), B.windows(.25, 5, 10, '#35323d'), B.windows(.45, 4, 6, '#4a4458')];
     const parkM = B.mat(0x2d4a34), walkM = B.mat(0x3b3a44, { roughness: .95 }), beacons = [];
     for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
@@ -744,10 +758,25 @@
   B.gridXs = [-88, -72, -56, -40, -24, -8, 8, 24, 40, 56, 72, 88];
   B.grid = (clear, seed) => city(B.gridXs, [-72, -56, -40, -24, -8, 8, 24, 40, 56, 72], clear, seed, 7, true);
   B.roads = (xs, zs) => {
-    const roadM = B.mat(0x34333d, { roughness: .95 }), markM = B.basic(0xb9b3a6);
+    const roadM = B.mat(B.night ? 0x302f37 : 0x3c3d41, { roughness: .95 });
     const lx = Math.max(...xs.map(Math.abs)) * 2 + 20, lz = Math.max(...zs.map(Math.abs)) * 2 + 20;
-    for (const z of zs) { B.box(lx, .05, 3.6, roadM, 0, .03, z, false); if (Math.abs(z) < 50) for (let x = -lx / 2; x < lx / 2; x += 4) B.box(1.6, .06, .14, markM, x, .05, z, false); }
-    for (const x of xs) { B.box(3.6, .05, lz, roadM, x, .035, 0, false); if (Math.abs(x) < 50) for (let z = -lz / 2; z < lz / 2; z += 4) B.box(.14, .06, 1.6, markM, x, .055, z, false); }
+    for (const z of zs) B.box(lx, .05, 3.6, roadM, 0, .03, z, false);
+    for (const x of xs) B.box(3.6, .05, lz, roadM, x, .035, 0, false);
+    // lane dashes and zebra crossings, all in one mesh (they used to be hundreds of little boxes)
+    const pos = [], near = (v, list) => list.some(k => Math.abs(v - k) < 2.6);
+    const quad = (x, z, w, d, y) => pos.push(x - w / 2, y, z - d / 2, x - w / 2, y, z + d / 2, x + w / 2, y, z + d / 2, x - w / 2, y, z - d / 2, x + w / 2, y, z + d / 2, x + w / 2, y, z - d / 2);
+    for (const z of zs) if (Math.abs(z) < 60) for (let x = -lx / 2; x < lx / 2; x += 4) if (!near(x, xs)) quad(x, z, 1.6, .14, .057);
+    for (const x of xs) if (Math.abs(x) < 70) for (let z = -lz / 2; z < lz / 2; z += 4) if (!near(z, zs)) quad(x, z, .14, 1.6, .058);
+    for (const x of xs) for (const z of zs) {
+      if (Math.abs(x) > 62 || Math.abs(z) > 52) continue;
+      for (const sg of [-1, 1]) for (let k = 0; k < 6; k++) {
+        quad(x - 1.5 + k * .6, z + sg * 2.75, .3, 1.1, .059);          // across the road that runs north-south
+        quad(x + sg * 2.75, z - 1.5 + k * .6, 1.1, .3, .059);          // across the road that runs east-west
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const marks = new THREE.Mesh(g, B.mat(B.night ? 0x8e8b84 : 0xd9d5cc, { roughness: .7 })); marks.receiveShadow = true; marks.userData.noOcc = true; scene.add(marks);
   };
   function seeded(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
@@ -802,50 +831,32 @@
   }
   function lbl(cls, text) { const el = document.createElement('div'); el.className = 'lbl ' + cls; if (text) el.textContent = text; $('simLabels').append(el); return el; }
 
-  // the procedural city goes on past the streets of the story: low-detail blocks climb the foothills, sitting on the terrain
-  function skyline(night, river) {
-    const H = B.terrain.userData.heightAt, rand = seeded(key.length * 977 + 5), list = [];
-    for (let x = -230; x <= 230; x += 6.5) for (let z = -220; z <= 220; z += 6.5) {
-      if (Math.abs(x) < 100 && Math.abs(z) < 90) continue;
-      if (river && Math.abs(z) < 14) continue;
-      const qx = Math.max(0, Math.abs(x) - 96), qz = Math.max(0, Math.abs(z) - 86), d = Math.hypot(qx, qz);
-      if (d > 110 || rand() > .82 * (1 - d / 125)) continue;
-      const jx = x + (rand() - .5) * 2, jz = z + (rand() - .5) * 2, h0 = H(jx, jz);
-      if (Math.abs(H(jx + 3, jz) - H(jx - 3, jz)) + Math.abs(H(jx, jz + 3) - H(jx, jz - 3)) > 5) continue;   // too steep to build on
-      const w = 3 + rand() * 2.5, dd = 3 + rand() * 2.5, h = (3 + rand() * rand() * 22) * (1 - d / 150);
-      list.push([jx, h0 + h / 2 - 1.2, jz, w, h + 2.4, dd, rand()]);
-    }
-    if (!list.length) return;
-    const tex = B.windows(night ? .42 : 0, 4, 8, night ? '#2c2936' : '#b5ad9f', night ? null : '#5a7184');
-    const o = { map: tex, roughness: .9 };
-    if (night && tex.glowTex) Object.assign(o, { emissive: 0xffffff, emissiveMap: tex.glowTex, emissiveIntensity: B.glow > 1 ? 1.3 : .6 });
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), B.mat(0xffffff, o), list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    const tint = night ? [0x9a96a8, 0x8a8698, 0xaaa6b4] : [0xffffff, 0xe8e0d4, 0xd8d4cc, 0xf0e8dc];
-    list.forEach(([x, y, z, w, h, d, r], i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, d))); im.setColorAt(i, c.setHex(tint[Math.floor(r * tint.length)])); });
-    im.userData.noOcc = true; im.userData.ssr = 0; im.receiveShadow = false; scene.add(im);
-  }
   function buildScene() {
     dispose();
     scene = new THREE.Scene(); B.scene = scene; B.R = {}; OCC.length = 0; for (const k in matCache) delete matCache[k];
     const night = key === 'hotel', day = key === 'quake', FXM = window.RSFX;
     B.night = night; B.hdr = useFx() && post.hdr; B.glow = B.hdr ? 2 : 1;
-    B.exposure = night ? 1.25 : 1.1;
+    { let ax = 0, az = 0; for (const [p, t] of S.cam) { ax += p[0] - t[0]; az += p[2] - t[2]; } const L = Math.hypot(ax, az) || 1; B.cbd = [-ax / L * 60, -az / L * 52]; }
+    B.exposure = night ? 1.25 : day ? 1 : 1.05;
     // HDR: draw linear light and let the lens pass tone-map; otherwise three tone-maps as it draws
     renderer.toneMapping = B.hdr ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = B.exposure;
     const SKY = night ? { top: 0x04050b, hor: 0x1b1a2e, glow: 0x6a3c44 } : day ? { top: 0x4d82b8, hor: 0xc2d2de, glow: 0xffe6c0 } : { top: 0x26313e, hor: 0x67737f, glow: 0x8d97a2 };
     const sky = FXM ? SKY.hor : night ? 0x141322 : day ? 0x9fb6c9 : 0x5d6a78;
-    B.skyCol = new THREE.Color(sky); B.wet = night ? .6 : day ? .14 : .55;
+    B.skyCol = new THREE.Color(sky); B.wet = night ? .3 : day ? .08 : .3;
     // fog fades to the sky's horizon colour (as linear light, like the sky dome)
-    scene.background = new THREE.Color(sky); scene.fog = FXM ? new THREE.Fog(new THREE.Color(sky).convertSRGBToLinear(), day ? 180 : 140, day ? 950 : 640) : new THREE.Fog(sky, 80, 190);
+    scene.background = new THREE.Color(sky); scene.fog = FXM ? new THREE.Fog(new THREE.Color(sky).convertSRGBToLinear(), 90, 320) : new THREE.Fog(sky, 80, 190);
     if (FXM) B.skyCol = scene.fog.color.clone();
-    scene.add(new THREE.HemisphereLight(night ? 0x8a90c8 : day ? 0xdfe8ff : 0xaab4c4, night ? 0x2a2430 : 0x4a4238, night ? (FXM ? .36 : .55) : day ? .75 : .7));
+    const groundCol = night ? 0x23222b : day ? 0x8e8a80 : 0x4a4a50;
+    // the sky dome, also turned into an environment map so glass, car paint and wet streets reflect it
+    const dome = FXM ? FXM.sky(THREE, SKY.top, SKY.hor, SKY.glow) : null;
+    if (dome) { scene.add(dome); if (window.RSCity) { try { B.envRT?.dispose(); B.envRT = RSCity.envMap(THREE, renderer, dome, groundCol); scene.environment = B.envRT.texture; } catch (e) { scene.environment = null; } } }
+    const envK = scene.environment ? .75 : 1;
+    scene.add(new THREE.HemisphereLight(night ? 0x8a90c8 : day ? 0xdfe8ff : 0xaab4c4, night ? 0x2a2430 : 0x4a4238, (night ? (FXM ? .36 : .55) : day ? .75 : .7) * envK));
     const sun = new THREE.DirectionalLight(night ? 0xb8c4ff : day ? 0xfff0d8 : 0xc8d2e0, night ? (FXM ? .42 : .55) : day ? 1.05 : .55);
     sun.position.set(-30, 50, 25); sun.castShadow = true; sun.shadow.mapSize.set(innerWidth > 900 ? 2048 : 1024, innerWidth > 900 ? 2048 : 1024); sun.shadow.bias = -0.0004;
     Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, far: 150 }); scene.add(sun);
-    const groundCol = night ? 0x23222b : day ? 0x8e8a80 : 0x4a4a50;
     if (FXM) {
-      // a sky dome and ridged fractal mountains around the city; the flat middle of the terrain is the city's ground
-      scene.add(FXM.sky(THREE, SKY.top, SKY.hor, SKY.glow));
+      // ridged fractal mountains around the city; the flat middle of the terrain is the city's ground
       const pal = night ? { ground: groundCol, low: 0x1d2230, mid: 0x232a35, rock: 0x2c2f3a, crest: 0x4a5060 }
         : day ? { ground: groundCol, low: 0x6f7a52, mid: 0x5d6b45, rock: 0x7a6f60, crest: 0xb8b2a6 }
           : { ground: groundCol, low: 0x3d5a40, mid: 0x355238, rock: 0x4f5650, crest: 0x7d8580 };
@@ -862,12 +873,12 @@
     }
 
     S.build.call(S, B);
-    if (B.terrain) skyline(night, key === 'flood');
     // the story's own structures (school, office tower, bridges, houses) can fade out of the way too
     scene.updateMatrixWorld(true);
     const own = new Set(OCC), bb = new THREE.Box3(), sz = new THREE.Vector3(), mine = [];
     scene.traverse(o => { if (o.isMesh && !own.has(o) && !o.userData.noOcc && !o.material.transparent) { bb.setFromObject(o).getSize(sz); if (bb.max.y > 1.5 && Math.max(sz.x, sz.y, sz.z) >= 2) mine.push(o); } });
     mine.forEach(B.occ);
+    if (scene.environment) { const ei = night ? .9 : day ? .38 : .55; scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.envMapIntensity = ei * (m.metalness > .3 ? 1.6 : 1); }); }
     const R = B.R;
     R.fires = S.fires.map(f => ({ g: mkFire(f.p, f.size), f, smoke: puffs(f.p, 16, 0x5d5868, .5) }));
     R.dust = (S.dust || []).map(d => ({ d, puffs: puffs(d.p, 16, d.col ?? 0xa89a88, d.op ?? .55) }));
@@ -1050,7 +1061,7 @@
   const v3 = () => new THREE.Vector3();
   const cp = v3(), ct = v3(), tmp = v3();
   const DBG = /simdebug/.test(location.search);   // lets automated checks jump to a story position
-  if (DBG) window.__simDbg = () => ({ scene, camera, ct, OCC, THREE, R: B.R, veh: B.veh });
+  if (DBG) window.__simDbg = () => ({ scene, camera, ct, OCC, THREE, R: B.R, veh: B.veh, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, px: renderer.getPixelRatio() });
   let smoothS = 0, lastT = 0;
   function loop(t) {
     requestAnimationFrame(loop);
@@ -1100,6 +1111,8 @@
       for (const [a1, b1, amp] of S.shake || []) if (s > a1 && s < b1) { const e = amp * (1 - at(s, a1, b1)); cp.x += Math.sin(time * 41) * e; cp.y += Math.sin(time * 37) * e * .6; ct.x += Math.sin(time * 53) * e * .5; }
     }
     camera.position.copy(cp); camera.lookAt(ct);
+    // a shorter sight: the haze begins a little behind whatever the camera is looking at, so the subject stays crisp
+    if (B.terrain && scene.fog) { const dT = cp.distanceTo(ct); scene.fog.near = 30 + dT * .8; scene.fog.far = 240 + dT * 1.8; }
     if (R.beacons) R.beacons.visible = (time % 1.6) < .28;
 
     // fires and smoke
@@ -1176,23 +1189,25 @@
       const asp = camera.aspect, wide = asp > 1.25 ? Math.max(0, (1 - asp / 2.39) / 2) : 0;
       post.render(scene, camera, {
         time, exposure: B.exposure, sky: B.skyCol, ground: fxs.ground ?? B.wet,
-        streak: (fxs.streak ?? 1) * (B.night ? 1 : .55), bloom: fxs.bloom ?? .5, grain: reduced ? 0 : .028,
+        streak: (fxs.streak ?? 1) * (B.night ? 1 : .55), bloom: fxs.bloom ?? .45, grain: reduced ? 0 : .01,
         bars: wide * (inTour ? .9 : .5),
       });
     } else renderer.render(scene, camera);
   }
-  // keep it smooth on slower devices: drop reflections, then resolution, then the lens if frames take too long
+  // keep it smooth on slower devices: drop reflections, then the lens glow, then shadow detail, and only then a
+  // little resolution. The picture never drops below 1.5x on a sharp screen, so it stays crisp.
   let perf = { ema: 16, from: 0, step: 0 };
   function adapt(dt, t) {
-    if (!post || !fxOn || perf.step > 2) return;
-    perf.ema += (dt * 1000 - perf.ema) * .05;
+    if (!post || !fxOn || perf.step > 3) return;
+    perf.ema += (dt * 1000 - perf.ema) * .04;
     if (!perf.from) perf.from = t;
-    if (t - perf.from < 3000) return;
+    if (t - perf.from < 4000) return;
     if (perf.ema > 45) {
       perf.step++; perf.from = t;
       if (perf.step === 1) post.ssr = false;
-      else if (perf.step === 2) { renderer.setPixelRatio(1); size(); }
-      else post.lens = false;
+      else if (perf.step === 2) post.lens = false;
+      else if (perf.step === 3) { renderer.shadowMap.type = THREE.PCFShadowMap; scene.traverse(o => { if (o.isDirectionalLight && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; o.shadow.mapSize.set(1024, 1024); } }); }
+      else { const dpr = Math.min(2, devicePixelRatio || 1); if (dpr > 1.5) { renderer.setPixelRatio(1.5); size(); } }
     } else perf.from = t;
   }
   // fade any building or tree that sits between the camera and the step's focus or a visible incident
@@ -1214,7 +1229,7 @@
         if (m.userData.box.containsPoint(p)) continue;   // the thing this step is about stays solid
         if (ray.intersectBox(m.userData.box, hit) && camera.position.distanceTo(hit) < dist - .5) { block = true; break; }
       }
-      const f = m.userData.fade += ((block ? .12 : 1) - m.userData.fade) * k;
+      const f = m.userData.fade += ((block ? (m.userData.fadeTo ?? .12) : 1) - m.userData.fade) * k;
       const ex = m.userData.extras, hide = f < .5;   // a faded building's shopfront and roof details go with it
       if (ex && hide !== !!m.userData.exHidden) { m.userData.exHidden = hide; for (const e of ex) { e.mesh.setMatrixAt(e.i, hide ? ZERO : e.m); e.mesh.instanceMatrix.needsUpdate = true; } }
       applyFade(m, f);
